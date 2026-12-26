@@ -17,7 +17,7 @@ from . import config, store
 LANGUAGES = ("fr", "en")
 LANG_DIR = config.APP_DIR / "gdsweb" / "lang"
 _lock = threading.Lock()
-_cache: dict = {"key": None, "lang": "fr", "table": {}, "templates": []}
+_cache: dict = {"key": None, "lang": "fr", "table": {}, "templates": [], "out": set()}
 
 
 def _settings_key():
@@ -64,7 +64,9 @@ def _build(tab: dict[str, str]):
             if literal >= 3:
                 templates.append((re.compile("^" + pattern + "$", re.S), en.strip(), order, literal))
     templates.sort(key=lambda x: -x[3])
-    return full, templates
+    # textes deja traduits : jamais retraduits (un message passe deux fois reste le meme)
+    out = {v for v in tab.values()} | {_norm(v) for v in tab.values()}
+    return full, templates, out
 
 
 def _norm(s: str) -> str:
@@ -76,8 +78,8 @@ def _state():
     with _lock:
         if _cache["key"] != key or _cache["key"] is None:
             lang = language()
-            full, templates = _build(table(lang))
-            _cache.update(key=key if key is not None else 0, lang=lang, table=full, templates=templates)
+            full, templates, out = _build(table(lang))
+            _cache.update(key=key if key is not None else 0, lang=lang, table=full, templates=templates, out=out)
         return _cache
 
 
@@ -101,6 +103,8 @@ def _t(text: str, st: dict, depth: int) -> str:
         lead = text[: len(text) - len(text.lstrip())]
         trail = text[len(text.rstrip()):]
         return lead + tab[core] + trail
+    if text in st["out"] or core in st["out"]:
+        return text
     if depth > 2:
         return text
     for rx, en, order, _lit in st["templates"]:

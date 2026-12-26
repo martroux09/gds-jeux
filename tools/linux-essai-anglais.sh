@@ -50,7 +50,7 @@ for g in rust ark conan fs25; do api POST /api/profiles "{\"game\": \"$g\", \"na
 
 etape "Parcours des pages en anglais (navigateur)"
 python3 -m venv "$HOME/pw" && "$HOME/pw/bin/pip" -q install playwright && "$HOME/pw/bin/python" -m playwright install --with-deps chromium >/dev/null
-"$HOME/pw/bin/python" "$ROOT/tools/linux-essai-anglais.py" "$URL" "$PW" "$HOME/captures"
+timeout 900 "$HOME/pw/bin/python" -u "$ROOT/tools/linux-essai-anglais.py" "$URL" "$PW" "$HOME/captures"
 
 etape "Installation Palworld (messages en anglais)"
 id="$(api POST /api/profiles/Essai1/action '{"action": "install"}' | python3 -c 'import json,sys; print(json.load(sys.stdin)["job"])')"

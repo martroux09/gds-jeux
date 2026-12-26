@@ -4,8 +4,11 @@ dans le journal, entre des reperes, pour pouvoir les recuperer sans telechargeme
 Usage : python linux-essai-anglais.py URL MOT_DE_PASSE DOSSIER_CAPTURES
 """
 import base64
+import functools
 import re
 import sys
+
+print = functools.partial(print, flush=True)
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
@@ -34,6 +37,7 @@ JS_TEXTS = """() => {
 
 
 def scan(page, where):
+    print("  page :", where)
     page.wait_for_timeout(1200)
     for t in page.evaluate(JS_TEXTS):
         if FR.search(t) and not IGNORE.match(t) and t not in found:
@@ -49,6 +53,7 @@ def shot(page, name):
 with sync_playwright() as p:
     b = p.chromium.launch()
     page = b.new_page(viewport={"width": 1440, "height": 900})
+    page.set_default_timeout(20000)
     page.goto(URL + "/login")
     page.wait_for_timeout(1500)
     scan(page, "login")
@@ -60,6 +65,8 @@ with sync_playwright() as p:
     scan(page, "accueil")
     page.click("#btnCreate")
     scan(page, "creer un profil")
+    page.keyboard.press("Escape")
+    page.wait_for_timeout(500)
     names = page.evaluate("() => [...document.querySelectorAll('[data-tab]')].map(e => e.dataset.tab)")
     print("Onglets :", names)
     for name in names:
@@ -74,6 +81,7 @@ with sync_playwright() as p:
     page.click("#btnGlobalSettings")
     scan(page, "reglages generaux")
     shot(page, "anglais-4-reglages")
+    page.keyboard.press("Escape")
     b.close()
 
 print(f"\n=== TEXTES EN FRANCAIS RESTANTS : {len(found)} ===")

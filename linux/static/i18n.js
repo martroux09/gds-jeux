@@ -5,7 +5,9 @@
    console, fichiers, et tout ce qui est marque data-notr. */
 'use strict';
 
-const I18N = { on: false, lang: 'fr', table: Object.create(null), tpl: [] };
+const I18N = { on: false, lang: 'fr', table: Object.create(null), tpl: [], out: new Set() };
+// ce que la page a deja traduit elle-meme : jamais retraduit (evite toute boucle avec l'observateur)
+const I18N_DONE = new WeakMap();
 const I18N_SKIP = new Set(['TEXTAREA', 'INPUT', 'SCRIPT', 'STYLE', 'CODE', 'PRE', 'SELECT_NOTR']);
 
 function i18nNorm(s) { return String(s).replace(/[ \t\n\r]+/g, ' ').trim(); }
@@ -28,7 +30,9 @@ function i18nBuild(tab) {
     }
   }
   tpl.sort((a, b) => b.lit - a.lit);
-  I18N.table = full; I18N.tpl = tpl;
+  const out = new Set();
+  for (const en of Object.values(tab)) { out.add(String(en)); out.add(i18nNorm(en)); }
+  I18N.table = full; I18N.tpl = tpl; I18N.out = out;
 }
 
 function T(text, depth = 0) {
@@ -42,6 +46,7 @@ function T(text, depth = 0) {
     const lead = s.match(/^\s*/)[0], trail = s.match(/\s*$/)[0];
     return lead + tab[core] + trail;
   }
+  if (I18N.out.has(s) || I18N.out.has(core)) return s;
   if (depth > 2) return s;
   for (const t of I18N.tpl) {
     const m = t.rx.exec(core);
@@ -70,8 +75,10 @@ function i18nNode(node) {
   if (node.nodeType === 3) {
     const p = node.parentElement;
     if (!p || i18nSkip(p)) return;
-    const v = node.nodeValue, t = T(v);
-    if (t !== v) node.nodeValue = t;
+    const v = node.nodeValue;
+    if (I18N_DONE.get(node) === v) return;
+    const t = T(v);
+    if (t !== v) { node.nodeValue = t; I18N_DONE.set(node, t); }
     return;
   }
   if (node.nodeType !== 1 || i18nSkip(node)) {
@@ -91,9 +98,13 @@ function i18nNode(node) {
 }
 
 function i18nAttrs(el) {
+  if (!el.getAttribute) return;
+  let done = I18N_DONE.get(el);
   for (const a of ['title', 'placeholder', 'aria-label', 'alt']) {
-    const v = el.getAttribute && el.getAttribute(a);
-    if (v) { const t = T(v); if (t !== v) el.setAttribute(a, t); }
+    const v = el.getAttribute(a);
+    if (!v || (done && done[a] === v)) continue;
+    const t = T(v);
+    if (t !== v) { if (!done) { done = {}; I18N_DONE.set(el, done); } done[a] = t; el.setAttribute(a, t); }
   }
   if (el.tagName === 'INPUT' && (el.type === 'button' || el.type === 'submit') && el.value) {
     const t = T(el.value); if (t !== el.value) el.value = t;

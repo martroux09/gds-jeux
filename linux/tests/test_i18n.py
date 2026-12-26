@@ -50,3 +50,28 @@ def test_table_valide():
     data = json.loads((config.APP_DIR / "gdsweb" / "lang" / "en.json").read_text(encoding="utf-8"))
     bad = [k for k, v in data.items() if sorted(re.findall(r"\{\d\}", k)) != sorted(re.findall(r"\{\d\}", v))]
     assert bad == []
+
+
+def test_texte_deja_traduit_reste_le_meme(tmp_path, monkeypatch):
+    """Un texte deja en anglais n'est jamais retraduit (ex. Installed ne devient pas Installedd)."""
+    from gdsweb import i18n
+    tab = i18n.table("en")
+    st = {"lang": "en"}
+    full, templates, out = i18n._build(tab)
+    st.update(table=full, templates=templates, out=out)
+    for en in list(tab.values()):
+        assert i18n._t(i18n._t(en, st, 0), st, 0) == i18n._t(en, st, 0)
+    assert i18n._t("Installe - 2.0", st, 0) == "Installed - 2.0"
+    assert i18n._t("Installed", st, 0) == "Installed"
+
+
+def test_page_ne_retraduit_jamais():
+    import shutil
+    import subprocess
+    from pathlib import Path
+    import pytest
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node absent")
+    r = subprocess.run([node, str(Path(__file__).with_name("i18n_idem.js"))], capture_output=True, text=True)
+    assert r.returncode == 0, r.stdout + r.stderr
