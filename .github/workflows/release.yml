@@ -46,6 +46,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # Une version deja creee a la main sur GitHub (avec ses fichiers) n'est pas recreee.
+          $tags = @(gh release list --limit 100 --json tagName --jq '.[].tagName')
+          if ($tags -contains $env:GITHUB_REF_NAME) {
+            Write-Host "La version $($env:GITHUB_REF_NAME) existe deja : rien a creer."
+            exit 0
+          }
           $zip = Get-ChildItem dist -Filter 'GdSJeux-Windows-*.zip' | Select-Object -First 1
           gh release create $env:GITHUB_REF_NAME $zip.FullName "$($zip.FullName).sha256" --title "GDS Jeux $env:GITHUB_REF_NAME" --generate-notes
 
@@ -58,5 +64,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          if gh release view "$GITHUB_REF_NAME" --json assets --jq '.assets[].name' | grep -q '^GdSJeux-Linux-'; then
+            echo "L'archive Linux est deja dans la version $GITHUB_REF_NAME : rien a ajouter."
+            exit 0
+          fi
           arc="$(./tools/new-linux-package.sh | tail -1)"
           gh release upload "$GITHUB_REF_NAME" "$arc" "$arc.sha256"
