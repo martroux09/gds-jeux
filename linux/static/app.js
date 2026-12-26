@@ -83,7 +83,8 @@ function fmtBytes(n) {
   while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; }
   return `${n.toFixed(i >= 2 ? 1 : 0)} ${u[i]}`;
 }
-const fmtDate = (t) => (t ? new Date(t * 1000).toLocaleString('fr-CA', { dateStyle: 'short', timeStyle: 'short' }) : '-');
+const LOCALE = () => (I18N.on ? 'en-CA' : 'fr-CA');
+const fmtDate = (t) => (t ? new Date(t * 1000).toLocaleString(LOCALE(), { dateStyle: 'short', timeStyle: 'short' }) : '-');
 function fmtDuration(sec) {
   if (sec == null || sec < 0) return '-';
   sec = Math.floor(sec);
@@ -117,6 +118,7 @@ function stateInfo(b) {
 
 /* ------------------------------------------------------------------ demarrage */
 async function boot() {
+  await I18N_READY;
   try {
     S.meta = await api('GET', '/api/meta');
   } catch (e) { toast(e.message, 'error'); return; }
@@ -771,7 +773,7 @@ async function renderMods(body) {
     res.innerHTML = '<p class="muted">Recherche...</p>';
     try {
       const r = await api('GET', `/api/profiles/${S.active}/mods/search?q=${encodeURIComponent($('#umodQ').value)}`);
-      res.innerHTML = r.results.length ? `<table><thead><tr><th>Plugin</th><th>Auteur</th><th>Telech.</th><th></th></tr></thead><tbody>${r.results.map((x) => `<tr><td><a href="${esc(x.url)}" target="_blank" rel="noopener"><b>${esc(x.name)}</b></a> <span class="muted">${esc(x.version)}</span><br><span class="muted">${esc(x.description)}</span></td><td>${esc(x.author)}</td><td>${(x.downloads || 0).toLocaleString('fr-CA')}</td><td class="actions"><button class="btn small primary" data-umod="${esc(x.slug)}">Installer</button></td></tr>`).join('')}</tbody></table>` : '<p class="muted">Aucun resultat.</p>';
+      res.innerHTML = r.results.length ? `<table><thead><tr><th>Plugin</th><th>Auteur</th><th>Telech.</th><th></th></tr></thead><tbody>${r.results.map((x) => `<tr><td><a href="${esc(x.url)}" target="_blank" rel="noopener"><b>${esc(x.name)}</b></a> <span class="muted">${esc(x.version)}</span><br><span class="muted">${esc(x.description)}</span></td><td>${esc(x.author)}</td><td>${(x.downloads || 0).toLocaleString(LOCALE())}</td><td class="actions"><button class="btn small primary" data-umod="${esc(x.slug)}">Installer</button></td></tr>`).join('')}</tbody></table>` : '<p class="muted">Aucun resultat.</p>';
       $$('[data-umod]', res).forEach((b) => b.addEventListener('click', async () => {
         b.disabled = true;
         try { const r2 = await api('POST', `/api/profiles/${S.active}/mods/umod`, { slug: b.dataset.umod }); toast(r2.message, 'ok'); renderSub(); } catch (err) { toast(err.message, 'error'); b.disabled = false; }
@@ -1218,11 +1220,15 @@ async function openGlobalSettings() {
     <label>Nouveau mot de passe (8 caracteres min.)<input type="password" id="gNew" autocomplete="new-password"></label>
     <button class="btn small" id="gPw" type="button">Changer le mot de passe</button>
     <hr style="border-color:var(--border);margin:16px 0">
+    <h4>Langue / Language</h4>
+    <label data-notr>Langue / Language<select id="gLang"><option value="fr"${s.language === 'en' ? '' : ' selected'}>Français</option><option value="en"${s.language === 'en' ? ' selected' : ''}>English</option></select></label>
+    <p class="hint">Un seul choix pour tout : la page, les messages aux joueurs et sur Discord. / One choice for everything: the page, player messages and Discord.</p>
+    <hr style="border-color:var(--border);margin:16px 0">
     <h4>GDS Jeux</h4>
     <p class="muted">Version ${esc(s.version)} &middot; donnees : <span class="mono">${esc(s.data_dir)}</span><br>Serveurs : <span class="mono">${esc(s.servers_root)}</span></p>
     <button class="btn small" id="gUpd" type="button">Mettre a jour GDS Jeux</button>
     <p class="hint">Telecharge la derniere version et redemarre le panneau. Les serveurs de jeu continuent de tourner.</p>`;
-  const p = modal('Reglages generaux', html, [{ label: 'Fermer', value: null, cls: 'ghost' }, { label: 'Enregistrer', cls: 'primary', value: (box) => $('#gHook', box).value.trim() }]);
+  const p = modal('Reglages generaux', html, [{ label: 'Fermer', value: null, cls: 'ghost' }, { label: 'Enregistrer', cls: 'primary', value: (box) => ({ hook: $('#gHook', box).value.trim(), lang: $('#gLang', box).value }) }]);
   $('#gHookTest').addEventListener('click', async () => {
     try { await api('POST', '/api/discord/test', { webhook: $('#gHook').value.trim() }); toast('Test envoye.', 'ok'); } catch (e) { toast(e.message, 'error', 7000); }
   });
@@ -1232,9 +1238,14 @@ async function openGlobalSettings() {
   $('#gUpd').addEventListener('click', async () => {
     try { const r = await api('POST', '/api/system/update'); toast(r.message, 'ok', 10000); if (r.updated) setTimeout(() => location.reload(), 30000); } catch (e) { toast(e.message, 'error', 60000); }
   });
-  const hook = await p;
-  if (hook !== null && hook !== undefined) {
-    try { await api('PUT', '/api/settings', { discord_webhook: hook }); toast('Reglages enregistres.', 'ok'); } catch (e) { toast(e.message, 'error'); }
+  const res = await p;
+  if (res) {
+    try {
+      await api('PUT', '/api/settings', { discord_webhook: res.hook, language: res.lang });
+      toast('Reglages enregistres.', 'ok');
+      // la langue change toute la page : rechargement pour l'appliquer partout
+      if (res.lang !== (s.language || 'fr')) setTimeout(() => location.reload(), 600);
+    } catch (e) { toast(e.message, 'error'); }
   }
 }
 

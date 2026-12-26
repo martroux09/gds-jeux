@@ -1,0 +1,19 @@
+name: Essai Linux en anglais
+
+# Panneau Linux avec le reglage English sur un Ubuntu jetable : parcours de toutes les pages avec un
+# vrai navigateur (textes restes en francais + captures), puis vrai serveur Palworld. Lance a la main.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  essai:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v6
+      - name: Essai en anglais
+        run: ./tools/linux-essai-anglais.sh

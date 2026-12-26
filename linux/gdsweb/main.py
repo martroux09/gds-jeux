@@ -14,7 +14,7 @@ from fastapi import Body, FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import access, actions, auth, backups, config, discord, ini, jobs, net, process, scheduler, store, update
+from . import access, actions, auth, backups, config, discord, i18n, ini, jobs, net, process, scheduler, store, update
 from .games import ADAPTERS, NotSupported, adapter
 from .games import rust as rust_mod
 from .games.ark import ids as mod_ids
@@ -85,7 +85,7 @@ app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
 
 # ------------------------------------------------------------------ securite
-OPEN_PATHS = {"/login", "/api/login", "/api/auth-state", "/favicon.ico"}
+OPEN_PATHS = {"/login", "/api/login", "/api/auth-state", "/api/lang", "/favicon.ico"}
 
 
 @app.middleware("http")
@@ -115,34 +115,34 @@ async def guard(request: Request, call_next):
 
 @app.exception_handler(KeyError)
 async def _key_error(_r, e: KeyError):
-    return JSONResponse({"detail": str(e).strip("'\"")}, status_code=404)
+    return JSONResponse({"detail": i18n.t(str(e).strip("'\""))}, status_code=404)
 
 
 @app.exception_handler(ValueError)
 async def _value_error(_r, e: ValueError):
-    return JSONResponse({"detail": str(e)}, status_code=400)
+    return JSONResponse({"detail": i18n.t(str(e))}, status_code=400)
 
 
 @app.exception_handler(NotSupported)
 async def _not_supported(_r, e: NotSupported):
-    return JSONResponse({"detail": str(e)}, status_code=400)
+    return JSONResponse({"detail": i18n.t(str(e))}, status_code=400)
 
 
 @app.exception_handler(jobs.JobBusy)
 async def _busy(_r, e: jobs.JobBusy):
-    return JSONResponse({"detail": str(e)}, status_code=409)
+    return JSONResponse({"detail": i18n.t(str(e))}, status_code=409)
 
 
 @app.exception_handler(FileNotFoundError)
 async def _nf(_r, e: FileNotFoundError):
-    return JSONResponse({"detail": str(e)}, status_code=404)
+    return JSONResponse({"detail": i18n.t(str(e))}, status_code=404)
 
 
 def _page(name: str) -> HTMLResponse:
     """Ajoute la date de chaque fichier a son adresse : apres une mise a jour, le navigateur ne peut
     plus melanger la nouvelle page avec l'ancien style ou l'ancien script."""
     html = (STATIC / name).read_text(encoding="utf-8")
-    for asset in ("style.css", "app.js"):
+    for asset in ("style.css", "i18n.js", "app.js"):
         html = html.replace(f'/static/{asset}"', f'/static/{asset}?v={(STATIC / asset).stat().st_mtime_ns}"')
     return HTMLResponse(html, headers={"Cache-Control": "no-store"})
 
@@ -170,6 +170,12 @@ def favicon():
 @app.get("/api/auth-state")
 def auth_state():
     return {"configured": auth.is_configured()}
+
+
+@app.get("/api/lang")
+def lang():
+    # ouverte sans connexion : la page de connexion s'affiche aussi dans la langue choisie
+    return i18n.payload()
 
 
 @app.post("/api/login")
@@ -876,8 +882,16 @@ def get_job(job_id: int, since: int = 0):
         raise KeyError("Tache introuvable.")
     d = job.to_dict(with_log=True)
     d["log"] = d["log"][since:] if since <= len(d["log"]) else d["log"]
+    d["log"] = [_t_log(line) for line in d["log"]]
     d["log_total"] = len(job.lines)
     return d
+
+
+def _t_log(line: str) -> str:
+    """Ligne du journal d'une tache dans la langue choisie ; l'heure [HH:MM:SS] reste devant."""
+    if len(line) > 11 and line[0] == "[" and line[9:11] == "] ":
+        return line[:11] + i18n.t(line[11:])
+    return i18n.t(line)
 
 
 @app.post("/api/jobs/{job_id}/cancel")
@@ -893,7 +907,7 @@ def cancel_job(job_id: int):
 @app.get("/api/settings")
 def get_settings():
     s = store.load_settings()
-    return {"discord_webhook": s.get("discord_webhook", ""), "version": config.VERSION,
+    return {"discord_webhook": s.get("discord_webhook", ""), "language": i18n.language(), "version": config.VERSION,
             "data_dir": str(config.DATA_DIR), "servers_root": str(config.SERVERS_ROOT)}
 
 
@@ -902,6 +916,10 @@ def put_settings(body: dict = Body(...)):
     s = store.load_settings()
     if "discord_webhook" in body:
         s["discord_webhook"] = str(body["discord_webhook"]).strip()
+    if "language" in body:
+        if body["language"] not in i18n.LANGUAGES:
+            raise ValueError("Langue inconnue.")
+        s["language"] = body["language"]
     store.save_settings(s)
     return {"ok": True}
 
@@ -934,8 +952,8 @@ def discord_event_test(name: str, event: str, body: dict = Body(...)):
     title, default = discord.EVENTS[discord.check(event)]
     hook = str(body.get("webhook", "")).strip() or store.load_settings().get("discord_webhook", "")
     try:
-        net.discord_send(hook, f"[TEST] {p['name']} - {title}",
-                         discord.fill(str(body.get("text", "")).strip() or default, 5), "info",
+        net.discord_send(hook, f"[TEST] {p['name']} - {i18n.t(title)}",
+                         i18n.t(discord.fill(str(body.get("text", "")).strip() or default, 5)), "info",
                          wait=True, image=discord.image(p["name"], event))
     except Exception as e:  # noqa: BLE001
         raise HTTPException(400, f"Echec de l'envoi : {e}") from e
@@ -946,7 +964,7 @@ def discord_event_test(name: str, event: str, body: dict = Body(...)):
 def discord_test(body: dict = Body(...)):
     hook = str(body.get("webhook", "")).strip() or store.load_settings().get("discord_webhook", "")
     try:
-        net.discord_send(hook, "Test GDS Jeux", "Les notifications fonctionnent.", "ok", wait=True)
+        net.discord_send(hook, i18n.t("Test GDS Jeux"), i18n.t("Les notifications fonctionnent."), "ok", wait=True)
     except Exception as e:  # noqa: BLE001
         raise HTTPException(400, f"Echec de l'envoi : {e}") from e
     return {"ok": True}

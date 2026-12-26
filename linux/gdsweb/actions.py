@@ -14,7 +14,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import backups, discord, jobs, net, process, steam, store
+from . import backups, discord, i18n, jobs, net, process, steam, store
 from .games import adapter
 from .games import rust as rust_mod
 
@@ -42,6 +42,8 @@ def notify(p: dict, title: str, description: str = "", level: str = "info", minu
     text = ((p.get("discord") or {}).get("messages") or {}).get(event) or description
     if minutes is not None:
         text = discord.fill(text, minutes)
+    # langue choisie (Reglages) : traduit au moment de l'envoi ; un texte ecrit par l'admin reste tel quel
+    title, text = i18n.t(title), i18n.t(text)
     try:
         net.discord_send(hook, f"{p['name']} - {title}", text, level, image=discord.image(p["name"], event) if event else None)
     except OSError:  # image illisible : le message part quand meme
@@ -295,7 +297,7 @@ def warn_players(p: dict, minutes_list: list[int], what: str, log, event: str) -
     for i, m in enumerate(mins):
         notify(p, title, text, "warn", minutes=m)
         try:
-            a.say(p, f"{what} dans {m} minute{'s' if m > 1 else ''}.")
+            a.say(p, i18n.t(f"{what} dans {m} minute{'s' if m > 1 else ''}."))
             log(f"Annonce en jeu : {what} dans {m} min")
         except Exception as e:  # noqa: BLE001
             log(f"Annonce impossible : {e}")
@@ -305,7 +307,7 @@ def warn_players(p: dict, minutes_list: list[int], what: str, log, event: str) -
         except jobs.JobCancelled:
             notify(p, f"{what} annule", "Le serveur reste en ligne.", "ok")
             try:
-                a.say(p, f"{what} annule.")
+                a.say(p, i18n.t(f"{what} annule."))
             except Exception:  # noqa: BLE001
                 pass
             raise

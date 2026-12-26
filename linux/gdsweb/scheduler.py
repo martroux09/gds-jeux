@@ -17,7 +17,7 @@ import time
 import traceback
 from datetime import datetime, timedelta
 
-from . import actions, backups, jobs, net, store
+from . import actions, backups, i18n, jobs, net, store
 from .games import adapter
 
 TICK = 20
@@ -206,7 +206,7 @@ def _backup_summary(p: dict, st: dict, now: datetime, running: bool) -> None:
     actions.notify(p, "Resume des sauvegardes", text, "ok" if ok and not errors else "warn")
     if running and ok and not errors:
         try:
-            adapter(p["game"]).say(p, "Sauvegardes : tout est en ordre.")
+            adapter(p["game"]).say(p, i18n.t("Sauvegardes : tout est en ordre."))
         except Exception:  # noqa: BLE001
             pass
 
