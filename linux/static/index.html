@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GDS Jeux</title>
+<link rel="icon" href="/static/assets/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="banner" id="banner">
+  <div class="banner-inner">
+    <div class="brand"><img src="/static/assets/icon.svg" alt="" width="34" height="34"><div><strong>GDS Jeux</strong><span id="bannerSub">Gestionnaire de serveurs</span></div></div>
+    <div class="host" id="hostStats"></div>
+    <div class="banner-actions">
+      <button class="btn primary small" id="btnCreate">Creer un profil</button>
+      <button class="btn ghost small" id="btnReopen" title="Reafficher les serveurs dont l'onglet a ete ferme">Recharger mes serveurs</button>
+      <button class="btn ghost small" id="btnGlobalSettings" title="Reglages generaux">Reglages</button>
+      <button class="btn ghost small" id="btnLogout">Deconnexion</button>
+    </div>
+  </div>
+</header>
+
+<div class="layout">
+  <main class="main">
+    <nav class="server-tabs" id="serverTabs" aria-label="Mes serveurs"></nav>
+    <div id="content"></div>
+  </main>
+</div>
+
+<div class="toasts" id="toasts"></div>
+<div class="modal-back" id="modalBack" hidden><div class="modal" id="modal"></div></div>
+
+<script src="/static/app.js"></script>
+</body>
+</html>

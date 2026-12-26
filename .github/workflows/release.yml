@@ -48,3 +48,15 @@ jobs:
         run: |
           $zip = Get-ChildItem dist -Filter 'GdSJeux-Windows-*.zip' | Select-Object -First 1
           gh release create $env:GITHUB_REF_NAME $zip.FullName "$($zip.FullName).sha256" --title "GDS Jeux $env:GITHUB_REF_NAME" --generate-notes
+
+  linux:
+    needs: release
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - name: Fabriquer l'archive Linux et l'ajouter a la version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          arc="$(./tools/new-linux-package.sh | tail -1)"
+          gh release upload "$GITHUB_REF_NAME" "$arc" "$arc.sha256"

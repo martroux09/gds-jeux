@@ -1,0 +1,21 @@
+name: Essai complet Linux
+
+# Installe la version Linux sur un Ubuntu jetable (runner GitHub), cree un vrai serveur Palworld,
+# l'installe, le demarre et l'arrete. Lance a la main (onglet Actions) : il telecharge environ 3 Go.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ linux ]
+
+permissions:
+  contents: read
+
+jobs:
+  essai:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v6
+      - name: Essai complet
+        run: ./tools/linux-essai-complet.sh
