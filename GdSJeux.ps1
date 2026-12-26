@@ -12,6 +12,18 @@ Set-Location $PSScriptRoot
 
 Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, System.Xaml, System.Windows.Forms, System.Drawing, Microsoft.VisualBasic
 
+# Fenetres de message dans la langue choisie (Parametres > Langue / Language) : le texte et le titre
+# passent par Get-GdST quand le module est charge ; avant (erreur tres tot au demarrage), francais.
+$script:GdSMsgBox = New-Object psobject
+$script:GdSMsgBox | Add-Member -MemberType ScriptMethod -Name Show -Value {
+    param($Text, $Title, $Buttons = 'OK', $Icon = 'None')
+    $Text = [string]$Text; $Title = [string]$Title
+    if (Get-Command Get-GdST -ErrorAction SilentlyContinue) {
+        try { $Text = Get-GdST $Text; $Title = Get-GdST $Title } catch { }
+    }
+    [System.Windows.MessageBox]::Show($Text, $Title, $Buttons, $Icon)
+}
+
 # Rendu WPF logiciel (pas de Direct3D) pour tout le processus - doit etre fixe AVANT la creation de
 # la premiere fenetre (splash compris). Bug reel du 2026-09-25 : GdSJeux lance a 08:31, session RDP
 # deconnectee a 08:51 puis reconnectee a 16:09 -> fenetre figee (aucun clic ne repondait, seul
@@ -71,7 +83,7 @@ trap {
     } catch {}
     if ($script:SplashWindow) { try { $script:SplashWindow.Hide() } catch {} }
     try {
-        [System.Windows.MessageBox]::Show(
+        $script:GdSMsgBox.Show(
             "GDS Jeux n'a pas pu demarrer :`n`n$($_.Exception.Message)`n`nDetails complets dans gdsjeux-crash.log",
             'GDS Jeux - erreur au demarrage', 'OK', 'Error') | Out-Null
     } catch {}
@@ -171,6 +183,10 @@ try {
 }
 
 if ($script:GdSModuleLoaded) {
+    try { $script:GdSUiLanguage = Initialize-GdSLanguage -Root $PSScriptRoot } catch { }
+}
+
+if ($script:GdSModuleLoaded) {
     # 1) Premier demarrage : cree config.json (reglages de CET ordinateur), detecte 7-Zip et
     #    SteamCMD, et propose de telecharger SteamCMD s'il manque.
     try {
@@ -185,33 +201,33 @@ if ($script:GdSModuleLoaded) {
             }
             if ($firstRun.SteamCmdPath) {
                 $welcome += "SteamCMD trouve : $($firstRun.SteamCmdPath)`n"
-                [System.Windows.MessageBox]::Show($welcome, 'GDS Jeux - bienvenue', 'OK', 'Information') | Out-Null
+                $script:GdSMsgBox.Show($welcome, 'GDS Jeux - bienvenue', 'OK', 'Information') | Out-Null
             } else {
                 $welcome += "`nSteamCMD (l'outil gratuit de Valve qui installe les serveurs de jeu) n'est pas encore installe.`n`nVeux-tu que GDS Jeux le telecharge maintenant dans son dossier ? Ca peut prendre une ou deux minutes."
-                $answer = [System.Windows.MessageBox]::Show($welcome, 'GDS Jeux - bienvenue', 'YesNo', 'Question')
+                $answer = $script:GdSMsgBox.Show($welcome, 'GDS Jeux - bienvenue', 'YesNo', 'Question')
                 if ($answer -eq 'Yes') {
                     try {
                         $steamExe = Install-GdSSteamCmd
-                        [System.Windows.MessageBox]::Show("SteamCMD est installe : $steamExe", 'GDS Jeux - SteamCMD', 'OK', 'Information') | Out-Null
+                        $script:GdSMsgBox.Show("SteamCMD est installe : $steamExe", 'GDS Jeux - SteamCMD', 'OK', 'Information') | Out-Null
                     } catch {
-                        [System.Windows.MessageBox]::Show("SteamCMD n'a pas pu etre telecharge :`n$($_.Exception.Message)`n`nTu pourras indiquer son chemin plus tard dans les Parametres.", 'GDS Jeux - SteamCMD', 'OK', 'Warning') | Out-Null
+                        $script:GdSMsgBox.Show("SteamCMD n'a pas pu etre telecharge :`n$($_.Exception.Message)`n`nTu pourras indiquer son chemin plus tard dans les Parametres.", 'GDS Jeux - SteamCMD', 'OK', 'Warning') | Out-Null
                     }
                 }
             }
         }
         if ($firstRun.IsFirstRun) {
-            $wantShortcut = [System.Windows.MessageBox]::Show("Veux-tu un raccourci GDS Jeux sur ton bureau ?", 'GDS Jeux - raccourci', 'YesNo', 'Question')
+            $wantShortcut = $script:GdSMsgBox.Show("Veux-tu un raccourci GDS Jeux sur ton bureau ?", 'GDS Jeux - raccourci', 'YesNo', 'Question')
             if ($wantShortcut -eq 'Yes') {
                 try {
                     New-GdSDesktopShortcut | Out-Null
                 } catch {
-                    [System.Windows.MessageBox]::Show("Le raccourci n'a pas pu etre cree :`n$($_.Exception.Message)", 'GDS Jeux - raccourci', 'OK', 'Warning') | Out-Null
+                    $script:GdSMsgBox.Show("Le raccourci n'a pas pu etre cree :`n$($_.Exception.Message)", 'GDS Jeux - raccourci', 'OK', 'Warning') | Out-Null
                 }
             }
         }
     } catch {
         Hide-GdSSplash
-        [System.Windows.MessageBox]::Show("Le premier demarrage n'a pas pu preparer tes reglages :`n$($_.Exception.Message)", 'GDS Jeux - premier demarrage', 'OK', 'Warning') | Out-Null
+        $script:GdSMsgBox.Show("Le premier demarrage n'a pas pu preparer tes reglages :`n$($_.Exception.Message)", 'GDS Jeux - premier demarrage', 'OK', 'Warning') | Out-Null
     }
 
     Show-GdSSplash
@@ -228,16 +244,16 @@ if ($script:GdSModuleLoaded) {
             $question = "Une nouvelle version de GDS Jeux est disponible : $($update.Version) (tu as la version $(Get-GdSInstalledVersion)).`n`n" +
                 "Tes reglages, tes serveurs et tes sauvegardes ne sont pas touches, et les anciens fichiers du programme sont gardes dans le dossier update-backups.`n`n" +
                 "Installer la mise a jour maintenant ?"
-            $answer = [System.Windows.MessageBox]::Show($question, 'GDS Jeux - mise a jour', 'YesNo', 'Question')
+            $answer = $script:GdSMsgBox.Show($question, 'GDS Jeux - mise a jour', 'YesNo', 'Question')
             if ($answer -eq 'Yes') {
                 $result = Invoke-GdSSelfUpdate -Release $update
                 if ($result.Success) {
-                    [System.Windows.MessageBox]::Show(
+                    $script:GdSMsgBox.Show(
                         "La version $($update.Version) est installee.`n`nRelance GDS Jeux pour demarrer sur la nouvelle version.",
                         'GDS Jeux - mise a jour appliquee', 'OK', 'Information') | Out-Null
                     exit 0
                 }
-                [System.Windows.MessageBox]::Show(
+                $script:GdSMsgBox.Show(
                     "La mise a jour n'a pas pu etre installee, GDS Jeux continue sur ta version actuelle.`n`n$($result.Message)`n`nDetails dans gdsjeux-update.log",
                     'GDS Jeux - mise a jour', 'OK', 'Warning') | Out-Null
             }
@@ -2137,17 +2153,18 @@ $BtnDeployArkShop = Get-Ctrl 'BtnDeployArkShop'
 # ===========================================================================
 
 function Set-GlobalStatus([string]$msg, [bool]$isError = $false) {
+    try { $msg = Get-GdST $msg } catch { }
     $GlobalStatusText.Text = "$(Get-Date -Format 'HH:mm:ss')  $msg"
     $GlobalStatusText.Foreground = if ($isError) { 'IndianRed' } else { '#9db3a4' }
 }
 
 function Show-Confirm([string]$msg) {
-    $r = [System.Windows.MessageBox]::Show($msg, 'Confirmation', 'YesNo', 'Warning')
+    $r = $script:GdSMsgBox.Show($msg, 'Confirmation', 'YesNo', 'Warning')
     return ($r -eq 'Yes')
 }
 
 function Show-Info([string]$msg) {
-    [System.Windows.MessageBox]::Show($msg, 'GDS Jeux', 'OK', 'Information') | Out-Null
+    $script:GdSMsgBox.Show($msg, 'GDS Jeux', 'OK', 'Information') | Out-Null
 }
 
 function Show-GdSServerPickerDialog {
@@ -2392,7 +2409,7 @@ function Start-GdSDisconnectAllJob {
         return $false
     }
     if (-not $NoConfirm) {
-        $confirm = [System.Windows.MessageBox]::Show(
+        $confirm = $script:GdSMsgBox.Show(
             "Arreter tous les serveurs geres par GdSJeux et mettre leurs automatismes en pause ?`n`n" +
             "Les services restent installes mais passent en demarrage manuel. Rouvrir GdSJeux ne redemarre rien automatiquement; seul le bouton Demarrer du profil choisi relance ce serveur.",
             'Tout deconnecter les serveurs',
@@ -7785,7 +7802,7 @@ $BtnArkClusterCreate.Add_Click({
         Add-GdSArkProfileToCluster -ServerName (Get-GdSActiveServerName) -Folder $folder | Out-Null
         Refresh-ClusterAndAutoStartUI
         Load-ConfigFields
-        [System.Windows.MessageBox]::Show("Cluster cree (ID $($bridge.ClusterId)) et ce serveur y est relie.`n`nPour les autres PC : clique sur Partager le dossier, puis sur Copier le chemin pour rejoindre, et colle-le dans Rejoindre un cluster sur l'autre GDS Jeux.", 'Cluster ARK', 'OK', 'Information') | Out-Null
+        $script:GdSMsgBox.Show("Cluster cree (ID $($bridge.ClusterId)) et ce serveur y est relie.`n`nPour les autres PC : clique sur Partager le dossier, puis sur Copier le chemin pour rejoindre, et colle-le dans Rejoindre un cluster sur l'autre GDS Jeux.", 'Cluster ARK', 'OK', 'Information') | Out-Null
     } 'Creer un cluster'
 })
 
@@ -7935,14 +7952,14 @@ if (-not (Test-GdSHasUsableProfile)) {
         $script:SplashWindow = $null
     }
     while (-not $firstServerName) {
-        [System.Windows.MessageBox]::Show(
+        $script:GdSMsgBox.Show(
             "Tu n'as pas encore de serveur dans GDS Jeux.`n`nChoisis le jeu, donne un nom a ton serveur et un dossier ou l'installer.",
             'GDS Jeux - premier serveur', 'OK', 'Information') | Out-Null
         $first = Show-NewServerDialog
         if ($first.Created -and (Test-GdSHasUsableProfile)) {
             $firstServerName = $first.Name
         } else {
-            $again = [System.Windows.MessageBox]::Show(
+            $again = $script:GdSMsgBox.Show(
                 "GDS Jeux a besoin d'au moins un serveur pour s'ouvrir.`n`nVeux-tu en creer un maintenant ?",
                 'GDS Jeux - premier serveur', 'YesNo', 'Question')
             if ($again -ne 'Yes') { exit 0 }
@@ -8006,7 +8023,7 @@ $window.Add_Closing({
         # seule (voir la reception de DisconnectAllJob dans le minuteur).
         $closeArgs.Cancel = $true
         if ($script:ExitAfterDisconnect) {
-            [System.Windows.MessageBox]::Show("Arret de tous les serveurs en cours - GDS Jeux se fermera tout seul a la fin.", 'GDS Jeux', 'OK', 'Information') | Out-Null
+            $script:GdSMsgBox.Show("Arret de tous les serveurs en cours - GDS Jeux se fermera tout seul a la fin.", 'GDS Jeux', 'OK', 'Information') | Out-Null
             return
         }
         switch (Show-GdSCloseChoiceDialog) {

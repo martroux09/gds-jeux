@@ -77,7 +77,9 @@ Describe 'Langue de la fenetre' {
         $json = [System.IO.File]::ReadAllText((Join-Path $repoRoot 'lang\en.json'), [System.Text.Encoding]::UTF8) | ConvertFrom-Json
         $orphans = @()
         foreach ($p in $json.PSObject.Properties) {
-            $probe = ($p.Name -split "`n")[0]
+            # texte a trous : on cherche le debut fixe (avant le premier {0} ou saut de ligne)
+            $probe = (($p.Name -split "`n")[0] -split '\{\d\}')[0]
+            if ($probe.Trim().Length -lt 4) { continue }
             # dans le script, une apostrophe peut etre doublee ('l''API') dans une chaine simple
             if (-not ($script.Contains($probe) -or $script.Contains($probe.Replace("'", "''")))) { $orphans += $p.Name }
         }
@@ -110,6 +112,33 @@ Describe 'Langue de la fenetre' {
         ($missing -join ' | ') | Should Be ''
         Get-GdST 'Nom de session (visible dans le browser de serveurs)' | Should Be 'Session name (shown in the server browser)'
         Get-GdST 'Absent' | Should Be 'Missing'
+    }
+
+    It 'traduit les messages a trous, en plusieurs lignes et les mots en minuscule' {
+        Initialize-GdSLanguage -Root $root -Language 'en' | Out-Null
+        Get-GdST "Le serveur 'Ark1' est de retour en ligne." | Should Be "The server 'Ark1' is back online."
+        Get-GdST "Erreur (Creation du serveur):`nAcces refuse" | Should Be "Error (Server creation):`nAcces refuse"
+        Get-GdST "Voulez-vous desactiver 'Kits' ? Le serveur devra redemarrer pour que le changement soit pris en compte." |
+            Should Be "Do you want to turn off 'Kits'? The server will need to restart for the change to take effect."
+        $multi = Get-GdST "Vider la carte ARK active ?`n`nTexte inconnu"
+        $multi | Should Be "Wipe the active ARK map?`n`nTexte inconnu"
+        Get-GdST 'Nom-Serveur-1' | Should Be 'Nom-Serveur-1'
+    }
+
+    It 'en francais, les messages a trous restent identiques' {
+        Initialize-GdSLanguage -Root $root -Language 'fr' | Out-Null
+        Get-GdST "Le serveur 'Ark1' est de retour en ligne." | Should Be "Le serveur 'Ark1' est de retour en ligne."
+    }
+
+    It 'chaque texte a trous garde ses {0} {1} en anglais' {
+        $json = [System.IO.File]::ReadAllText((Join-Path $repoRoot 'lang\en.json'), [System.Text.Encoding]::UTF8) | ConvertFrom-Json
+        $bad = @()
+        foreach ($p in $json.PSObject.Properties) {
+            $a = @([regex]::Matches($p.Name, '\{\d\}') | ForEach-Object { $_.Value } | Sort-Object) -join ','
+            $b = @([regex]::Matches([string]$p.Value, '\{\d\}') | ForEach-Object { $_.Value } | Sort-Object) -join ','
+            if ($a -ne $b) { $bad += $p.Name }
+        }
+        ($bad -join ' | ') | Should Be ''
     }
 
     Initialize-GdSLanguage -Root $root -Language 'fr' | Out-Null

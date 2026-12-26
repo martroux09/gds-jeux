@@ -10843,6 +10843,7 @@ function Install-GdSSteamCmd {
 # reperes que GDS Jeux relit lui-meme (journaux, .ini) ne passent jamais par ici.
 $script:GdSUiLanguages = @('fr', 'en')
 $script:GdSLangTable = $null
+$script:GdSLangTemplates = @()
 
 function Get-GdSUiSettingsPath {
     param([string]$Root = (Get-GdSRepoRoot))
@@ -10889,15 +10890,40 @@ function Initialize-GdSLanguage {
     )
     if (-not $Language) { $Language = Get-GdSUiLanguage -Root $Root }
     $script:GdSLangTable = $null
+    $script:GdSLangTemplates = @()
     if ($Language -eq 'fr') { return 'fr' }
     $file = Join-Path $Root "lang\$Language.json"
     if (-not (Test-Path -LiteralPath $file)) { return 'fr' }
     try {
         $json = [System.IO.File]::ReadAllText($file, [System.Text.Encoding]::UTF8) | ConvertFrom-Json -ErrorAction Stop
         $table = New-Object 'System.Collections.Generic.Dictionary[string,string]' ([StringComparer]::Ordinal)
+        $templates = New-Object System.Collections.Generic.List[object]
         foreach ($p in $json.PSObject.Properties) {
-            if ($p.Name -and $null -ne $p.Value -and -not $table.ContainsKey($p.Name)) { $table[$p.Name] = [string]$p.Value }
+            if (-not $p.Name -or $null -eq $p.Value) { continue }
+            $fr = [string]$p.Name; $en = [string]$p.Value
+            if (-not $table.ContainsKey($fr)) { $table[$fr] = $en }
+            # Meme texte sans les sauts de ligne/espaces au bord : un message assemble en morceaux
+            # ("Question ?`n`n" + details) se traduit morceau par morceau.
+            $frTrim = $fr.Trim(); $enTrim = $en.Trim()
+            if ($frTrim -and -not $table.ContainsKey($frTrim)) { $table[$frTrim] = $enTrim }
+            # Texte a trous ({0}, {1}...) : les valeurs (noms, chiffres) sont reprises telles quelles.
+            if ($fr -match '\{\d\}') {
+                $parts = [regex]::Split($fr, '(\{\d\})')
+                $pattern = ''; $literal = 0; $order = New-Object System.Collections.Generic.List[int]
+                foreach ($part in $parts) {
+                    if ($part -match '^\{(\d)\}$') { $pattern += '(.*?)'; $order.Add([int]$Matches[1]) }
+                    else { $pattern += [regex]::Escape($part); $literal += $part.Length }
+                }
+                if ($literal -lt 3) { continue }
+                $templates.Add([PSCustomObject]@{
+                    Regex   = New-Object System.Text.RegularExpressions.Regex ('^' + $pattern + '$'), ([System.Text.RegularExpressions.RegexOptions]::Singleline)
+                    En      = $en
+                    Order   = $order.ToArray()
+                    Literal = $literal
+                })
+            }
         }
+        $script:GdSLangTemplates = @($templates | Sort-Object Literal -Descending)
         $script:GdSLangTable = $table
         return $Language
     } catch {
@@ -10909,10 +10935,40 @@ function Initialize-GdSLanguage {
 function Get-GdST {
     <# Texte de l'interface dans la langue choisie : la traduction si elle existe, sinon le texte
        francais tel quel. #>
-    param([AllowEmptyString()][string]$Text)
+    param([AllowEmptyString()][string]$Text, [int]$Depth = 0)
     if ($null -eq $script:GdSLangTable -or [string]::IsNullOrEmpty($Text)) { return $Text }
     $t = $null
     if ($script:GdSLangTable.TryGetValue($Text, [ref]$t)) { return $t }
+    if ($Depth -gt 2) { return $Text }
+    # 1) Texte a trous : chaque valeur captee est elle-meme traduite si c'est un texte connu
+    #    (ex. "Erreur (Nouveau serveur): ..."), sinon gardee telle quelle (nom de serveur, chiffre).
+    foreach ($tpl in @($script:GdSLangTemplates)) {
+        $m = $tpl.Regex.Match($Text)
+        if (-not $m.Success) { continue }
+        $out = [string]$tpl.En
+        for ($i = 0; $i -lt $tpl.Order.Length; $i++) {
+            $val = Get-GdST -Text $m.Groups[$i + 1].Value -Depth ($Depth + 1)
+            $out = $out.Replace('{' + $tpl.Order[$i] + '}', $val)
+        }
+        return $out
+    }
+    # 2) Message en plusieurs lignes : chaque ligne traduite a part.
+    if ($Text.Contains("`n")) {
+        $lines = $Text -split "`n"
+        if ($lines.Count -gt 1) {
+            return (($lines | ForEach-Object { if ($_.Trim()) { Get-GdST -Text $_ -Depth ($Depth + 1) } else { $_ } }) -join "`n")
+        }
+    }
+    # 3) Mot en minuscule ('activer') : meme traduction que sa forme avec majuscule ('Activer').
+    if ($Text.Length -gt 1 -and [char]::IsLower($Text[0])) {
+        $cap = [string]([char]::ToUpperInvariant($Text[0])) + $Text.Substring(1)
+        if ($script:GdSLangTable.TryGetValue($cap, [ref]$t) -and $t) { return [string]([char]::ToLowerInvariant($t[0])) + $t.Substring(1) }
+    }
+    # 4) Espaces au bord : traduit le coeur et garde les espaces.
+    $core = $Text.Trim()
+    if ($core -and $core -ne $Text -and $script:GdSLangTable.TryGetValue($core, [ref]$t)) {
+        return $Text.Replace($core, $t)
+    }
     return $Text
 }
 
