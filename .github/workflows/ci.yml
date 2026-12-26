@@ -1,0 +1,36 @@
+name: CI
+
+# Verifie le projet a chaque push / pull request : lint statique (PSScriptAnalyzer) + tests
+# Pester au niveau module. Tourne sur un runner Windows (le projet est WPF/PowerShell Windows).
+#
+# Note : Pester est EPINGLE en 3.4.0 pour correspondre a la seule version installee sur la
+# machine de dev - les fichiers de Tests\ utilisent la syntaxe Pester 3.x (`Should Be`, pas la
+# syntaxe chainee `Should -Be` de Pester 5 preinstalle sur les runners GitHub). Sans cet
+# epinglage, la CI echouerait sur une difference de syntaxe, pas sur un vrai bug.
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Installer les modules (Pester 3.4 epingle + PSScriptAnalyzer)
+        shell: powershell
+        run: |
+          Set-PSRepository -Name PSGallery -InstallationPolicy Trusted
+          Install-Module Pester -RequiredVersion 3.4.0 -Force -SkipPublisherCheck -Scope CurrentUser
+          Install-Module PSScriptAnalyzer -Force -Scope CurrentUser
+
+      - name: Lint + tests
+        shell: powershell
+        run: |
+          .\Run-Tests.ps1

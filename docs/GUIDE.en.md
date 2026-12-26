@@ -1,0 +1,342 @@
+# GDS Jeux Guide
+
+*[Version française](GUIDE.md)*
+
+GDS Jeux helps you install and manage your own game servers on a Windows computer. This guide
+takes you from zero to your first server that your friends can join.
+
+The GDS Jeux window is in French. In this guide, each button is written the way it appears on
+screen, with its English meaning next to it.
+
+Each GDS Jeux installation is independent: it talks to no other installation, and your settings
+stay on your computer.
+
+## 1. What you need
+
+- A computer running **Windows 10 or 11**, turned on while your friends are playing.
+- Disk space: a game server often takes 5 to 30 GB.
+- An Internet connection.
+- **7-Zip** (free), for backups: [7-zip.org](https://www.7-zip.org/).
+
+You don't need to install SteamCMD yourself: GDS Jeux offers to download it for you.
+
+Supported games: **Palworld**, **ARK: Survival Ascended**, **Rust**. **Conan Exiles** and
+**Farming Simulator 25** are still experimental.
+
+## 2. Install GDS Jeux
+
+1. Download the file `GdSJeux-Windows-x.y.z.zip` (the latest version).
+2. Right-click the zip, then **Properties**. At the bottom of the **General** tab, tick
+   **Unblock**, then **OK**. Without this, Windows may block the program.
+3. Right-click the zip, **Extract All**, and pick a simple folder, for example `C:\GdSJeux`.
+
+Avoid synced folders such as OneDrive or Dropbox: game servers write a lot of files.
+
+## 3. First start
+
+1. In `C:\GdSJeux`, double-click **Launch GdS Jeux.bat**.
+2. The GDS Jeux logo shows while the program loads.
+3. A welcome window opens. GDS Jeux prepares the settings for your computer.
+4. It offers to download **SteamCMD**, Valve's free tool that downloads game servers. Answer
+   **Oui** (Yes). It is installed in `C:\GdSJeux\steamcmd`.
+5. It offers to create a **desktop shortcut**. Answer **Oui** (Yes) if you want one.
+6. If 7-Zip isn't found, install it, then enter its path in the **Parametres** (Settings) tab.
+
+At the top of the window, next to the GDS Jeux name, the **Guide** button opens this guide and
+the **Nous joindre** (Contact us) button opens the Discord server where you can ask a question.
+
+After that, start GDS Jeux with the desktop shortcut or with
+**Launch GdS Jeux (silencieux).vbs**, which doesn't show a black window.
+
+Tip: for automatic backups and starting with Windows, run GDS Jeux as administrator (right-click
+**Launch GdS Jeux.bat**, **Run as administrator**).
+
+## 4. Create your first server
+
+GDS Jeux starts empty. On the first start, the **Nouveau serveur** (New server) window opens by
+itself.
+
+1. Choose the game.
+2. Give your server a name without spaces, for example `MyPalworld`.
+3. Choose an **empty folder** for this server, for example `C:\Servers\MyPalworld`.
+4. Confirm. GDS Jeux downloads the server with SteamCMD.
+
+During the download, a bar moves and shows the percentage and the time elapsed. The first
+install can take 5 to 30 minutes depending on the game and your connection. If SteamCMD
+downloads nothing on the first try, GDS Jeux tries again by itself (up to 3 tries).
+
+To add another server later, click the **+** in the tab bar at the top.
+
+## 5. Start and stop your server
+
+In the **Tableau de bord** (Dashboard) tab:
+
+- **Demarrer** (Start) launches the server. Wait one or two minutes before you connect.
+- **Arreter** (Stop) shuts it down cleanly and saves the world.
+- **Redemarrer** (Restart) does both.
+- **Mettre a jour** (Update) downloads the latest version of the game server. Do it when the game
+  gets an update, or your friends won't be able to connect anymore.
+
+## 6. Configure your server
+
+In the **Configuration** tab, you change the server name, the join password, the admin password,
+the number of players and the ports. Save, then restart the server so the changes take effect.
+
+Write down the **game port** shown here: you need it to connect and to open access for your
+friends.
+
+## 7. Connect in game
+
+In the game, look for the menu to join a server by address (often "Join server" or "Direct
+connect"), then enter the address and the port, separated by `:`.
+
+- **On the same computer** as the server: `127.0.0.1:port`, for example `127.0.0.1:8211`.
+- **On another computer in your home**: the local address of the server computer, for example
+  `192.168.1.50:8211`. To find it, open the Command Prompt, type `ipconfig` and read the
+  **IPv4 Address** line.
+- **For your friends over the Internet**: your public address (the site
+  [ifconfig.me](https://ifconfig.me) shows it) with the port, after you do step 8.
+
+## 8. Open access for your friends
+
+You need two things: allow the port in the Windows firewall, and forward it in your router.
+
+**Windows firewall**
+
+1. Open the Start menu and type **Windows Defender Firewall with Advanced Security**.
+2. Click **Inbound Rules**, then **New Rule**.
+3. Choose **Port**, then **UDP**, and enter your game port (and your query port if the
+   **Configuration** tab shows one).
+4. Choose **Allow the connection**, tick all three boxes, and give it a name, for example
+   `GDS Jeux MyPalworld`.
+
+If you prefer a command, open PowerShell **as administrator** and change the port:
+
+```powershell
+New-NetFirewallRule -DisplayName "GDS Jeux MyPalworld" -Direction Inbound -Protocol UDP -LocalPort 8211 -Action Allow
+```
+
+**Router**
+
+In your router's page (often `192.168.1.1`, or your Internet provider's app), look for
+**Port forwarding** and forward the same port, in UDP, to the local address of your server
+computer (the one from `ipconfig`).
+
+**Never** open the RCON or API ports to the Internet: GDS Jeux only uses them to talk to your
+server.
+
+## 9. Switch servers
+
+Each server has its own tab in the bar at the top. Click a tab to switch to that server: each one
+keeps its own folder and its own settings. The **x** on a tab hides it without deleting anything.
+
+## 10. Backups and automation
+
+- **Sauvegardes** (Backups) tab: **Sauvegarder maintenant** (Back up now) button, and restoring a
+  backup.
+- **Parametres** (Settings) tab: automatic backups and how long to keep them, daily restart with
+  update, anti-crash that restarts a stuck server, and Discord messages using your own webhook
+  address.
+
+These run as Windows scheduled tasks: they keep working even when the GDS Jeux window is closed.
+
+## 11. Automatic start
+
+In the **Parametres** (Settings) tab, **Demarrage automatique** (Automatic start) group:
+
+- **Windows service** (**Creer le service** (Create the service) button in the **Tableau de bord**
+  (Dashboard)): the server starts with the computer, even without opening GDS Jeux. Run GDS Jeux
+  as administrator.
+- **Without a service**: tick **Demarrer ce serveur quand GDS Jeux s'ouvre** (Start this server
+  when GDS Jeux opens) and **Ouvrir GDS Jeux a l'ouverture de la session Windows** (Open GDS Jeux
+  when Windows signs in). If Windows signs you in by itself, everything comes back after a
+  restart. GDS Jeux keeps trying for about 5 minutes if the network or the cluster PC isn't ready
+  yet.
+
+## 12. ARK cluster (linking ARK servers)
+
+A cluster links several ARK servers: players transfer their character, items and dinos from one
+map to another through the obelisk. The servers can be on the same PC, on two PCs in the same
+home, or on two PCs in different homes linked by a VPN.
+
+It's off by default: nothing changes for a server until you link it. A server added to GDS Jeux
+from an existing install (one that replays its own command line) is never changed.
+
+### 12.1 Before you start
+
+- Pick the **cluster PC**: the one that keeps the shared folder. It must stay on, otherwise the
+  servers on the other PCs refuse to start.
+- On the cluster PC, run GDS Jeux **as administrator** (right-click the shortcut,
+  **Run as administrator**): it's needed for **Partager le dossier** (Share the folder).
+- Install GDS Jeux and your ARK servers on each PC, as in sections 2 to 5.
+- All cluster buttons are in the ARK server's **Parametres** (Settings) tab, **Cluster ARK**
+  group.
+
+### 12.2 Case 1: all servers on the same PC
+
+1. Pick a first ARK server and click **Creer un cluster...** (Create a cluster). Choose a folder,
+   for example `C:\GdSJeux\cluster-ark`. GDS Jeux creates the folder, an ID and a small
+   `gdsjeux-cluster.json` file: that's the bridge. This server is linked right away.
+2. Pick the second ARK server, click **Rejoindre un cluster...** (Join a cluster) and give the
+   same folder.
+3. Restart both servers.
+
+No share and no administrator needed in this case.
+
+### 12.3 Case 2: two PCs on the same network (same home)
+
+**On the cluster PC**
+
+1. Do **Creer un cluster...** as in case 1.
+2. Click **Partager le dossier...** (Share the folder). GDS Jeux asks which addresses the other PC
+   may reach the share from. Keep the suggested value (private networks only, never the
+   Internet), or type the other PC's address (for example `192.168.1.25`).
+3. GDS Jeux creates a Windows account reserved for the cluster, `gdsjeux-cluster`, with a long
+   random password that nobody sees or types. That account can't sign in at all (not on screen,
+   not by Remote Desktop) and only touches the cluster folder. GDS Jeux also opens the Windows
+   firewall for the share, only from the addresses you chose.
+4. A window opens with the network paths. Click **Copier** (Copy) next to the path with the PC's
+   **IP address** (for example `\\192.168.1.20\cluster-ark`). The
+   **Copier le chemin pour rejoindre** (Copy the path to join) button opens this window again
+   whenever you want.
+5. Bring this path to the other PC, for example by pasting it into a Remote Desktop window or into
+   a private message to yourself. The copied path carries the reserved account's key: never paste
+   it in a public channel.
+
+**On the other PC**
+
+1. Pick the ARK server and click **Rejoindre un cluster...** (Join a cluster). The path is already
+   filled in if it's on the clipboard; otherwise, paste it. GDS Jeux keeps the key in the Windows
+   Credential Manager, reads the bridge and sets the ID and the folder by itself.
+2. Start the server with GDS Jeux (see 12.5).
+3. Try it: transfer a character or an item from one PC to the other through the obelisk.
+
+### 12.4 Case 3: two PCs on different networks (VPN)
+
+First you need a VPN that links both PCs (for example WireGuard or Tailscale). GDS Jeux doesn't
+create the VPN. Check that the other PC can see the cluster PC through the VPN (a `ping` to its
+VPN address must answer).
+
+Then the steps are those of case 2, with three differences:
+
+- At **Partager le dossier...**, type the other PC's VPN address (for example `10.8.0.3`) or the
+  VPN's network (for example `10.8.0.0/24`). If your VPN gives addresses that start with `100.`
+  (Tailscale, for example), type the other PC's address: it isn't part of the private networks
+  suggested by default.
+- Copy the path with the cluster PC's **VPN address** (for example `\\10.8.0.1\cluster-ark`),
+  never the one with the PC's name: the name rarely crosses from one network to the other.
+- The VPN must let traffic flow between both PCs (a route between the two networks). File sharing
+  (port 445) stays inside the VPN: **never** open it to the Internet on your router.
+
+### 12.5 Start the linked servers
+
+- Start the server with GDS Jeux's **Demarrer** (Start) button, or tick
+  **Demarrer ce serveur quand GDS Jeux s'ouvre** (Start this server when GDS Jeux opens) and
+  **Ouvrir GDS Jeux a l'ouverture de la session Windows** (Open GDS Jeux when Windows signs in) so
+  it comes back after a restart.
+- On the other PC, the key works for servers started by GDS Jeux under your Windows session. A
+  Windows service running as "System" doesn't see it: don't use **Creer le service** (Create the
+  service) for this server. If your Windows account has a password,
+  **Service sous mon compte Windows...** (Service under my Windows account) is possible: Windows
+  asks for your password once, GDS Jeux gives it to the service and doesn't keep it.
+- Before each start, GDS Jeux checks that the cluster folder answers. If it doesn't, the server
+  doesn't start and a message explains why: otherwise ARK would start with a local folder and
+  transfers would seem to vanish.
+
+### 12.6 Undo a cluster
+
+- **Quitter le cluster** (Leave the cluster, on any server): unlinks that server. On the other PC,
+  the key is removed once no server uses it anymore.
+- **Arreter le partage** (Stop sharing, on the cluster PC, as administrator): removes the share,
+  the reserved account and its firewall rule. GDS Jeux only removes what it created itself. The
+  cluster folder and its files stay.
+
+### 12.7 If it doesn't work
+
+The messages are in French; each one is quoted the way it appears on screen.
+
+**« Il faut lancer GDS Jeux en tant qu'administrateur… »** (run as administrator)
+Close GDS Jeux and start it again with **Run as administrator**.
+
+**« Adresses invalides… »** (invalid addresses)
+Type an IP address (`192.168.1.25`) or a network (`192.168.1.0/24`), separated by commas.
+
+**« Un partage nomme cluster-ark existe deja pour un autre dossier… »** (a share with that name already exists)
+An old share already has this name. Remove it in **Computer Management**, **Shared Folders**,
+**Shares**, then do **Partager le dossier...** again.
+
+**« Partage du cluster, étape « … » : … »** (cluster share, step "…")
+The message names the step that failed. Click **Arreter le partage**, then do
+**Partager le dossier...** again. If the error comes back, keep the full message to ask for help.
+
+**« Dossier de cluster introuvable ou injoignable »** (cluster folder not found or unreachable, at Join)
+Check, in order: the cluster PC is on; the VPN is connected (case 3); the path uses the IP address,
+not the PC's name; the other PC's address is among those given to **Partager le dossier...**
+(otherwise, do it again with the right address).
+
+**« Ce dossier n'est pas un cluster GDS Jeux… »** (this folder isn't a GDS Jeux cluster)
+The chosen folder doesn't contain the bridge. Create the cluster on the cluster PC first, then use
+the copied path.
+
+**« Le serveur n'a pas ete demarre, pour ne pas perdre les transferts du cluster… »** (the server wasn't started)
+The cluster PC is off or the share doesn't answer. Turn it back on or reconnect the VPN, then
+restart the server.
+
+**« Ce serveur rejoue sa propre ligne de commande capturee… »** (this server replays its own command line)
+This server was added from an existing install: GDS Jeux doesn't change its command line. Add
+`-clusterid` and `-ClusterDirOverride` to that line yourself.
+
+**Transfers don't show up on the other side**
+Both servers must be linked to the same cluster and restarted afterwards. On the other PC, start
+them with GDS Jeux, not as a "System" service.
+
+### 12.8 Suggested tests
+
+1. Two test ARK servers on the cluster PC, linked. Transfer a character and a dino through the
+   obelisk, both ways.
+2. A test server on the other PC, linked by the network path. Transfer from one PC to the other.
+3. Unplug the other PC's network and start its server: it must refuse with a clear message.
+4. Restart the other PC: its server must come back by itself and see the cluster folder.
+
+## 13. Update GDS Jeux
+
+When it starts, GDS Jeux tells you when a new version exists and asks you before installing it.
+You can also check any time: **Parametres** (Settings) tab, **Mettre a jour GDS Jeux** (Update
+GDS Jeux) button. The installed version is shown next to the button and in the window title.
+
+Your settings, your servers and your backups are never replaced. The old program files are kept
+in `update-backups\`. Updating doesn't stop your game servers.
+
+## 14. Troubleshooting
+
+**The server won't install, or "exécutable introuvable" (executable not found)**
+GDS Jeux already retries by itself. If it still doesn't work, click **Mettre a jour** (Update) in
+the **Tableau de bord** (Dashboard). Also check the free space on your disk.
+
+**Windows blocks the program when it starts**
+The zip wasn't unblocked. Do step 2 again with a new download.
+
+**My friends can't see the server**
+Check that the server is started, that the firewall and the router let the right port through
+(step 8), and that your friend enters your public address with the port. Some Internet providers
+block incoming connections: if so, call them.
+
+**My friends can't connect anymore after a game update**
+Stop the server, click **Mettre a jour** (Update), then start it again.
+
+**Automatic backups aren't created**
+Run GDS Jeux as administrator, then turn automatic backups back on in **Parametres** (Settings).
+
+**Where to find the logs**
+- `gdsjeux-crash.log` in the GDS Jeux folder: errors when the program starts.
+- `gdsjeux-update.log`: history of GDS Jeux updates.
+- Each server's folder has its own logs.
+
+**Need help? Join the Discord server**
+Click **Nous joindre** (Contact us) at the top of the window, or open this link:
+[Join the GDS Jeux Discord server](https://discord.gg/XmEFgNcSGw)
+
+## Uninstall
+
+1. Stop your servers and turn off their automation in **Parametres** (Settings).
+2. Close GDS Jeux and delete its folder. Your server folders stay where you put them.

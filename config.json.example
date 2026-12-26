@@ -1,0 +1,74 @@
+{
+    "ServerDir":  "",
+    "SaveDataDir":  "",
+    "SettingsIniPath":  "",
+    "ModSettingsIniPath":  "",
+    "ModsDir":  "",
+    "BackupDir":  "",
+    "SteamCmdPath":  "",
+    "SteamAppId":  "",
+    "LaunchArgs":  {
+                       "PublicLobby":  true,
+                       "UsePerfThreads":  true,
+                       "UseMultithreadForDS":  true,
+                       "NoAsyncLoadingThread":  false,
+                       "EnableLogging":  true
+                   },
+    "AutoBackup":  {
+                       "Enabled":  false,
+                       "IntervalMinutes":  31,
+                       "RetentionDays":  90,
+                       "DailySummaryEnabled":  false,
+                       "DailySummaryTime":  "08:00"
+                   },
+    "Backup7Zip":  {
+                       "Enabled":  true,
+                       "SevenZipPath":  "C:\\Program Files\\7-Zip\\7z.exe",
+                       "CompressionLevel":  5
+                   },
+    "Discord":  {
+                    "Enabled":  false,
+                    "WebhookUrl":  "",
+                    "OnlineImagePath":  "",
+                    "MaintenanceImagePath":  "",
+                    "OnlineMessage":  "",
+                    "MaintenanceMessage":  ""
+                },
+    "PublicIP":  {
+                     "AutoUpdate":  false,
+                     "CheckIntervalMinutes":  15,
+                     "NotifyDiscord":  false
+                 },
+    "Announcements":  {
+                          "AnnounceBackups":  false,
+                          "ShutdownWarningMinutes":  5
+                      },
+    "ScheduledRestart":  {
+                             "Enabled":  false,
+                             "TimeOfDay":  "05:00",
+                             "UpdateBeforeRestart":  false
+                         },
+    "CheatWatch":  {
+                       "Enabled":  false,
+                       "IntervalMinutes":  1
+                   },
+    "DamageWatch":  {
+                        "Enabled":  false,
+                        "IntervalMinutes":  1,
+                        "CooldownSeconds":  10,
+                        "TempBanMinutes":  15,
+                        "WarningImagePath":  "",
+                        "BanImagePath":  ""
+                    },
+    "AntiCrash":  {
+                      "Enabled":  false,
+                      "IntervalMinutes":  2,
+                      "ConsecutiveFailuresBeforeRestart":  3
+                  },
+    "AutoAnnounce":  {
+                         "Enabled":  false,
+                         "IntervalMinutes":  60,
+                         "Messages":  []
+                     },
+    "GracefulShutdownSeconds":  60
+}

@@ -1,0 +1,52 @@
+# Throwaway test sandbox - per AGENTS.md, profiles here are created/deleted
+# freely and must never be treated as durable state. Also where the vendored
+# SteamCMD installs and multi-GB game server installs (Palworld/ARK .pak files)
+# live - never meant to go in git.
+dev-sandbox/
+
+# Per-profile server configs contain secrets (RCON admin passwords, ARK
+# ServerAdminPassword, Discord webhook). AGENTS.md: "Sensibles : ne pas
+# exposer, ne pas committer en clair."
+servers/
+servers_archive/
+
+# Registre des profils de CETTE machine - doit rester local a chaque installation. Voir
+# servers.json.example pour le gabarit versionne.
+servers.json
+
+# Runtime backup trees can contain full world saves and generated manifests.
+# They are operational data, never source code.
+backups/
+migration-backups/
+firewall-backups/
+security-backups/
+
+# Machine-level config also holds secrets (Discord webhook) alongside local
+# paths (SteamCMD/7-Zip) that differ per host.
+config.json
+
+# Webhook Discord partage pour l'annonce groupee du cluster ARK (Invoke-ArkClusterStatus.ps1) -
+# meme genre de secret que config.json ci-dessus, jamais en clair dans git.
+ark-cluster-discord.json
+
+.deploy-key/
+
+# Etat local de la surveillance du fichier cache d'AsaApi.
+asaapi-cache-state.json
+
+# graphify output is regenerated from source, not itself source.
+graphify-out/
+
+# Timestamped config backups written before every ARK .ini write (AGENTS.md),
+# and any log output.
+*.bak_*
+*.log
+
+# Version publique : donnees locales de chaque installation et paquets fabriques.
+update-settings.json
+update-backups/
+steamcmd/
+dist/
+
+# Partage du cluster ARK : etat local et mot de passe chiffre du compte reserve (jamais dans Git).
+cluster-share.json

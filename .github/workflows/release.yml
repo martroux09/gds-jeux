@@ -1,0 +1,50 @@
+name: Publier une version
+
+# Se declenche quand une etiquette de version est poussee (ex. v1.0.1). Verifie que l'etiquette
+# correspond au fichier VERSION, lance le lint + tous les tests, fabrique le zip Windows et son
+# empreinte SHA-256, puis cree la version sur la page "Releases" du depot. Les installations
+# existantes la proposent ensuite a leur prochain demarrage.
+
+on:
+  push:
+    tags: [ 'v*' ]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Verifier que l'etiquette correspond au fichier VERSION
+        shell: powershell
+        run: |
+          $version = (Get-Content VERSION -Raw).Trim()
+          if ("v$version" -ne $env:GITHUB_REF_NAME) {
+            throw "L'etiquette $($env:GITHUB_REF_NAME) ne correspond pas a VERSION ($version)."
+          }
+
+      - name: Installer les modules (Pester 3.4 epingle + PSScriptAnalyzer)
+        shell: powershell
+        run: |
+          Set-PSRepository -Name PSGallery -InstallationPolicy Trusted
+          Install-Module Pester -RequiredVersion 3.4.0 -Force -SkipPublisherCheck -Scope CurrentUser
+          Install-Module PSScriptAnalyzer -Force -Scope CurrentUser
+
+      - name: Lint + tests
+        shell: powershell
+        run: .\Run-Tests.ps1
+
+      - name: Fabriquer le paquet Windows
+        shell: powershell
+        run: .\tools\New-GdSReleasePackage.ps1
+
+      - name: Creer la version sur GitHub
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $zip = Get-ChildItem dist -Filter 'GdSJeux-Windows-*.zip' | Select-Object -First 1
+          gh release create $env:GITHUB_REF_NAME $zip.FullName "$($zip.FullName).sha256" --title "GDS Jeux $env:GITHUB_REF_NAME" --generate-notes
