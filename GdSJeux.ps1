@@ -254,6 +254,11 @@ if (-not $script:GdSModuleLoaded) {
     Import-Module (Join-Path $PSScriptRoot 'Modules\GdSJeuxCore.psm1') -Force -DisableNameChecking
 }
 
+# Langue de la fenetre (Parametres > Langue / Language). Francais par defaut : sans choix, rien ne
+# change. Best-effort : un fichier de langue absent ou illisible laisse tout en francais.
+$script:GdSUiLanguage = 'fr'
+try { $script:GdSUiLanguage = Initialize-GdSLanguage -Root $PSScriptRoot } catch { $script:GdSUiLanguage = 'fr' }
+
 # ===========================================================================
 # XAML - structure de la fenetre
 # ===========================================================================
@@ -1457,6 +1462,15 @@ if (-not $script:GdSModuleLoaded) {
                                     <Button Name="BtnUpdateApp" Content="Mettre a jour GDS Jeux" Padding="10,4"/>
                                 </StackPanel>
                                 <TextBlock Name="AppUpdateStatusText" Foreground="#9db3a4" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                                <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                                    <TextBlock Text="Langue / Language :" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                    <ComboBox Name="CmbUiLanguage" Width="140">
+                                        <ComboBoxItem Content="Français" Tag="fr"/>
+                                        <ComboBoxItem Content="English" Tag="en"/>
+                                    </ComboBox>
+                                </StackPanel>
+                                <TextBlock Name="UiLanguageStatusText" Foreground="#9db3a4" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                                <TextBlock Text="GDS Jeux peut rester ferme : tes serveurs et les automatismes (redemarrages, sauvegardes, annonces) continuent de tourner en taches planifiees Windows. Ouvre GDS Jeux seulement pour regler ou surveiller." Foreground="#9db3a4" TextWrapping="Wrap" Margin="0,8,0,0"/>
                             </StackPanel>
                         </Border>
 
@@ -1693,6 +1707,7 @@ if (-not $script:GdSModuleLoaded) {
 </Window>
 '@
 
+Invoke-GdSLocalizeXaml -Xaml $xaml
 $reader = New-Object System.Xml.XmlNodeReader $xaml
 $window = [Windows.Markup.XamlReader]::Load($reader)
 
@@ -1865,7 +1880,7 @@ $ConfigFieldsStatusText  = Get-Ctrl 'ConfigFieldsStatusText'
 # "General" reconstruit dynamiquement par Build-ConfigFields (voir Insert-GdSArkMapRow plus bas) -
 # une meme instance WPF re-parentee a chaque reconstruction, pas une ligne XAML figee.
 $ArkMapLabel      = New-Object System.Windows.Controls.TextBlock
-$ArkMapLabel.Text = 'Carte'
+$ArkMapLabel.Text = (Get-GdST 'Carte')
 $ArkMapLabel.Width = 260
 $ArkMapLabel.VerticalAlignment = 'Center'
 
@@ -1874,7 +1889,7 @@ $ArkMapCombo.Width = 220
 $ArkMapCombo.IsEditable = $true
 
 $BtnAddArkMap = New-Object System.Windows.Controls.Button
-$BtnAddArkMap.Content = '+ Carte moddee'
+$BtnAddArkMap.Content = (Get-GdST '+ Carte moddee')
 $BtnAddArkMap.Padding = '6,2'
 $BtnAddArkMap.Margin = '6,0,0,0'
 
@@ -2077,6 +2092,8 @@ $UpdateStatusText              = Get-Ctrl 'UpdateStatusText'
 $UpdateProgressBar             = Get-Ctrl 'UpdateProgressBar'
 $AppVersionText                = Get-Ctrl 'AppVersionText'
 $BtnUpdateApp                  = Get-Ctrl 'BtnUpdateApp'
+$CmbUiLanguage                 = Get-Ctrl 'CmbUiLanguage'
+$UiLanguageStatusText          = Get-Ctrl 'UiLanguageStatusText'
 $BtnHelpGuide                  = Get-Ctrl 'BtnHelpGuide'
 $ChkProfileAutoStart           = Get-Ctrl 'ChkProfileAutoStart'
 $ChkStartWithWindows           = Get-Ctrl 'ChkStartWithWindows'
@@ -2181,9 +2198,10 @@ function Show-GdSServerPickerDialog {
     </Grid>
 </Window>
 '@
+    Invoke-GdSLocalizeXaml -Xaml $dlgXaml
     $dlgReader = New-Object System.Xml.XmlNodeReader $dlgXaml
     $dlg = [Windows.Markup.XamlReader]::Load($dlgReader)
-    $dlg.Title = $Title
+    $dlg.Title = Get-GdST $Title
     $dlg.Owner = $window
 
     $introTextCtrl = $dlg.FindName('PickerIntroText')
@@ -2271,7 +2289,7 @@ function Update-BulkActionsUI {
        partir de 2. #>
     $game = Get-GdSActiveGameName
     $names = @(Get-GdSServerNamesForGame -Game $game)
-    $BulkActionsGameText.Text = "Tous les $(Get-GdSGameDisplayName -Game $game) ($($names.Count)) :"
+    $BulkActionsGameText.Text = "$(Get-GdST 'Tous les') $(Get-GdSGameDisplayName -Game $game) ($($names.Count)) :"
     $enabled = $names.Count -ge 2
     $BtnBulkStart.IsEnabled = $enabled
     $BtnBulkUpdate.IsEnabled = $enabled
@@ -2402,7 +2420,7 @@ function Show-GdSCloseChoiceDialog {
        comme le "-"). Renvoie 'CloseApp', 'StopAllAndClose' ou 'Cancel' (Echap / fermeture). #>
     $bc = New-Object System.Windows.Media.BrushConverter
     $dlg = New-Object System.Windows.Window
-    $dlg.Title = 'Fermer GDS Jeux'
+    $dlg.Title = (Get-GdST 'Fermer GDS Jeux')
     $dlg.Owner = $window
     $dlg.WindowStartupLocation = 'CenterOwner'
     $dlg.SizeToContent = 'WidthAndHeight'
@@ -2415,7 +2433,7 @@ function Show-GdSCloseChoiceDialog {
     $panel.MaxWidth = 520
 
     $title = New-Object System.Windows.Controls.TextBlock
-    $title.Text = 'Que veux-tu faire ?'
+    $title.Text = (Get-GdST 'Que veux-tu faire ?')
     $title.FontSize = 18; $title.FontWeight = 'Bold'
     $title.Foreground = $bc.ConvertFromString('#eef2ee')
     $title.Margin = '0,0,0,12'
@@ -2460,7 +2478,7 @@ function Show-GdSCloseChoiceDialog {
     [void]$panel.Children.Add((& $makeButton "Fermer l'application seulement" "Les serveurs continuent de tourner, ainsi que leurs taches automatiques (redemarrage quotidien, anticrash, sauvegardes)." 'CloseApp' '#2f6f42' $dlg $state $bc))
     [void]$panel.Children.Add((& $makeButton "Arreter tous les serveurs et fermer" "Arret propre de tous les serveurs (les joueurs seront deconnectes) et pause de leurs automatismes. GDS Jeux se ferme une fois l'arret termine (peut prendre quelques minutes)." 'StopAllAndClose' '#7a2f2f' $dlg $state $bc))
     $cancel = New-Object System.Windows.Controls.Button
-    $cancel.Content = 'Annuler'
+    $cancel.Content = (Get-GdST 'Annuler')
     $cancel.Padding = '12,6'
     $cancel.HorizontalAlignment = 'Right'
     # IsCancel : Echap ou ce bouton ferment la fenetre, $state.Choice reste 'Cancel'.
@@ -2499,7 +2517,7 @@ function Initialize-GdSTrayIcon {
 
     $script:TrayIcon = New-Object System.Windows.Forms.NotifyIcon
     $script:TrayIcon.Icon = $icon
-    $script:TrayIcon.Text = 'GDS Jeux - serveurs'
+    $script:TrayIcon.Text = (Get-GdST 'GDS Jeux - serveurs')
     $script:TrayIcon.Visible = $true
     $script:TrayIcon.ContextMenuStrip = $menu
     $script:TrayIcon.Add_DoubleClick({ $window.Dispatcher.Invoke([action]{ Restore-GdSMainWindow }) })
@@ -2548,10 +2566,10 @@ function Refresh-Dashboard {
     if ($status.Running) {
         $readyState = Get-GdSServerReadyStateCached -ServerName (Get-GdSActiveServerName)
         if ($readyState -eq 'Ready') {
-            $StatusText.Text = 'EN MARCHE'
+            $StatusText.Text = (Get-GdST 'EN MARCHE')
             $StatusText.Foreground = 'LightGreen'
         } else {
-            $StatusText.Text = 'DEMARRAGE...'
+            $StatusText.Text = (Get-GdST 'DEMARRAGE...')
             $StatusText.Foreground = '#f0ad4e'
         }
         $PidText.Text = $status.ProcessId
@@ -2562,7 +2580,7 @@ function Refresh-Dashboard {
         $BtnStart.Background = $bc.ConvertFromString('#7ed957')
         $BtnStart.IsEnabled = $false
     } else {
-        $StatusText.Text = 'ARRETE'
+        $StatusText.Text = (Get-GdST 'ARRETE')
         $StatusText.Foreground = 'IndianRed'
         $PidText.Text = '-'
         $UptimeText.Text = '-'
@@ -2586,7 +2604,7 @@ function Refresh-Dashboard {
         $BtnCreateService.IsEnabled = $false
         $BtnRemoveService.IsEnabled = $true
     } else {
-        $ServiceStateText.Text = 'Non installe'
+        $ServiceStateText.Text = (Get-GdST 'Non installe')
         $BtnCreateService.IsEnabled = $true
         $BtnRemoveService.IsEnabled = $false
     }
@@ -2673,7 +2691,7 @@ function Refresh-ChatUI {
         return
     }
     if ($messages.Count -eq 0) {
-        $ChatViewer.Text = "(Aucun message de chat recent.)"
+        $ChatViewer.Text = (Get-GdST "(Aucun message de chat recent.)")
         return
     }
     $last = $messages[-1]
@@ -2770,7 +2788,7 @@ function Update-PendingActionUI {
     if (-not $script:PendingAction) {
         # Un arret en cours en arriere-plan (Start-SingleStopJob) garde son message de progression.
         if ($script:SingleStopJob) { return }
-        $PendingActionText.Text = 'Aucun arret/redemarrage programme.'
+        $PendingActionText.Text = (Get-GdST 'Aucun arret/redemarrage programme.')
         $BtnCancelPendingAction.IsEnabled = $false
         return
     }
@@ -3018,7 +3036,7 @@ function Refresh-ScheduledRestartUI {
     }
     $ScheduledRestartUpdateCheck.IsChecked = $updateBeforeRestart
     $state = Get-GdSScheduledRestartTaskState
-    $ScheduledRestartStateText.Text = "Tache planifiee Windows: $($state.State)"
+    $ScheduledRestartStateText.Text = ((Get-GdST 'Tache planifiee Windows:') + ' ' + (Get-GdST ([string]$($state.State))))
 }
 
 $BtnSaveScheduledRestart.Add_Click({
@@ -3244,7 +3262,7 @@ $BtnBulkUpdate.Add_Click({
         } -ArgumentList $modulePath, $game, $selected
         $BtnBulkUpdate.IsEnabled = $false
         Set-BulkProgress -Visible $true
-        $BulkActionsStatusText.Text = 'Mise a jour groupee en cours...'
+        $BulkActionsStatusText.Text = (Get-GdST 'Mise a jour groupee en cours...')
         Set-GlobalStatus "Mise a jour groupee ($game) lancee en arriere-plan (complement + jeu + verification)."
     } 'Mise a jour groupee'
 })
@@ -3312,7 +3330,7 @@ function Refresh-BackupsUI {
     # Palworld de production utilise par exemple un dossier sur un lecteur E: distinct de son
     # dossier d'installation, impossible a deviner automatiquement).
     if (-not $cfg.BackupDir) {
-        $BackupsSummaryText.Text = "Aucun dossier de sauvegardes configure pour ce profil - renseigne-le dans l'onglet Parametres (champ 'Dossier de sauvegardes') pour voir les sauvegardes existantes."
+        $BackupsSummaryText.Text = (Get-GdST "Aucun dossier de sauvegardes configure pour ce profil - renseigne-le dans l'onglet Parametres (champ 'Dossier de sauvegardes') pour voir les sauvegardes existantes.")
     } elseif (-not (Test-Path -LiteralPath $cfg.BackupDir)) {
         $BackupsSummaryText.Text = "Dossier de sauvegardes introuvable: $($cfg.BackupDir) - verifie qu'il existe et que le lecteur est accessible."
     } else {
@@ -3320,7 +3338,7 @@ function Refresh-BackupsUI {
     }
 
     $taskState = Get-GdSAutoBackupTaskState
-    $AutoBackupTaskStateText.Text = "Tache planifiee Windows: $($taskState.State)"
+    $AutoBackupTaskStateText.Text = ((Get-GdST 'Tache planifiee Windows:') + ' ' + (Get-GdST ([string]$($taskState.State))))
 }
 
 function Refresh-AutoBackupFields {
@@ -3339,7 +3357,7 @@ function Refresh-AutoBackupFields {
     $BackupSummaryEnabledCheck.IsChecked = $summaryEnabled
     $BackupSummaryTimeText.Text = $summaryTime
     $summaryState = Get-GdSBackupSummaryTaskState
-    $BackupSummaryTaskStateText.Text = "Tache planifiee Windows: $($summaryState.State)"
+    $BackupSummaryTaskStateText.Text = ((Get-GdST 'Tache planifiee Windows:') + ' ' + (Get-GdST ([string]$($summaryState.State))))
 }
 
 $BtnBackupNow.Add_Click({
@@ -3567,7 +3585,7 @@ function Build-GdSDynamicFields {
 
     foreach ($groupName in $groups.Keys) {
         $box = New-Object System.Windows.Controls.GroupBox
-        $box.Header = $groupName
+        $box.Header = (Get-GdST ([string]$groupName))
         # Marges/padding resserres (demande utilisateur 2026-09-20 : que la config ARK tienne sans
         # defiler). Ancien : marge 10, padding 8, lignes 3px. Partage avec l'assistant Nouveau serveur.
         $box.Margin = '0,0,0,6'
@@ -3582,7 +3600,7 @@ function Build-GdSDynamicFields {
             $row.Margin = '0,1,0,1'
 
             $label = New-Object System.Windows.Controls.TextBlock
-            $label.Text = $f.Label
+            $label.Text = (Get-GdST ([string]$f.Label))
             $label.Width = 260
             $label.VerticalAlignment = 'Center'
             $row.Children.Add($label) | Out-Null
@@ -3621,7 +3639,7 @@ function Build-GdSDynamicFields {
                 # Description montree dans l'encart flottant quand ce champ prend le focus, cachee quand
                 # il le perd. GetNewClosure fige $fdesc et $ctrl de CETTE iteration (sinon toutes les
                 # lignes partageraient le dernier champ de la boucle).
-                $fdesc = [string]$f.Description
+                $fdesc = Get-GdST ([string]$f.Description)
                 $ctrl.Add_GotFocus({ $descText.Text = $fdesc; $descPopup.PlacementTarget = $ctrl; $descPopup.IsOpen = $true }.GetNewClosure())
                 $ctrl.Add_LostFocus({ $descPopup.IsOpen = $false }.GetNewClosure())
             }
@@ -3753,7 +3771,7 @@ function Update-GdSArkStackFilter {
     $ArkStackItemList.SelectedItem = $selected
 
     if ($missing.Count -eq 0) {
-        $ArkStackStatusText.Text = "Tous les stacks du catalogue sont deja presents dans le Game.ini charge."
+        $ArkStackStatusText.Text = (Get-GdST "Tous les stacks du catalogue sont deja presents dans le Game.ini charge.")
     } elseif ($q.Length -eq 0 -and $missing.Count -gt $items.Count) {
         $ArkStackStatusText.Text = "$($missing.Count) stacks absents; les 60 premiers sont affiches. Tape pour filtrer (ex: sel/salt)."
     } elseif ($items.Count -eq 0) {
@@ -4939,6 +4957,7 @@ function Show-ArkModSyncDialog {
     </Grid>
 </Window>
 '@
+    Invoke-GdSLocalizeXaml -Xaml $dlgXaml
     $dlgReader = New-Object System.Xml.XmlNodeReader $dlgXaml
     $dlg = [Windows.Markup.XamlReader]::Load($dlgReader)
     $dlg.Owner = $window
@@ -5397,7 +5416,7 @@ function Set-GdSDiscordPreview {
     if ($ui.Path -eq $Path -and ($ui.Image.Source -or -not $Path)) { return }
     $ui.Path = $Path
     $ui.Image.Source = $null
-    $ui.Hint.Text = '+ Image'
+    $ui.Hint.Text = (Get-GdST '+ Image')
     $ui.Box.ToolTip = if ($Path) { $Path } else { 'Cliquer pour choisir une image' }
     if (-not $Path) { return }
     try {
@@ -5409,7 +5428,7 @@ function Set-GdSDiscordPreview {
         $bmp.EndInit()
         $ui.Image.Source = $bmp
         $ui.Hint.Text = ''
-    } catch { $ui.Hint.Text = 'Introuvable' }
+    } catch { $ui.Hint.Text = (Get-GdST 'Introuvable') }
 }
 
 function Update-GdSDiscordStyleUI {
@@ -5449,19 +5468,19 @@ function Load-ToolSettings {
         $AsaApiEnabledCheck.IsChecked = -not [bool]$cfg.AsaApiDisabled
         Update-AsaApiCacheStatusText
         if ((Test-GdSAsaApiInstalled -Cfg $cfg) -and $cfg.AsaApiDisabled) {
-            $AsaApiStatusText.Text = "API installee mais DESACTIVEE : ce serveur demarre sans API ni plugins (boutique incluse), et les mises a jour automatiques ne touchent plus l'API."
+            $AsaApiStatusText.Text = (Get-GdST "API installee mais DESACTIVEE : ce serveur demarre sans API ni plugins (boutique incluse), et les mises a jour automatiques ne touchent plus l'API.")
             $BtnInstallAsaApiFirstTime.IsEnabled = $true
-            $BtnInstallAsaApiFirstTime.Content = "Mettre a jour l'API partout"
+            $BtnInstallAsaApiFirstTime.Content = (Get-GdST "Mettre a jour l'API partout")
         } elseif (Test-GdSAsaApiInstalled -Cfg $cfg) {
             $ver = Get-GdSAsaApiInstalledVersion -Cfg $cfg
             $verText = if ($ver) { $ver } else { 'inconnue - installee avant ce suivi ou jamais mise a jour via GdSJeux' }
             $AsaApiStatusText.Text = "API installee (version $verText). Verifiee/mise a jour automatiquement avec le bouton 'Verifier / installer la mise a jour' ci-dessus, ou sur toutes les cartes d'un coup avec le bouton ci-contre."
             $BtnInstallAsaApiFirstTime.IsEnabled = $true
-            $BtnInstallAsaApiFirstTime.Content = "Mettre a jour l'API partout"
+            $BtnInstallAsaApiFirstTime.Content = (Get-GdST "Mettre a jour l'API partout")
         } else {
-            $AsaApiStatusText.Text = "API (AsaApiLoader.exe) non installee sur ce serveur - il demarre en mode natif, sans plugins."
+            $AsaApiStatusText.Text = (Get-GdST "API (AsaApiLoader.exe) non installee sur ce serveur - il demarre en mode natif, sans plugins.")
             $BtnInstallAsaApiFirstTime.IsEnabled = $true
-            $BtnInstallAsaApiFirstTime.Content = "Installer l'API sur ce serveur"
+            $BtnInstallAsaApiFirstTime.Content = (Get-GdST "Installer l'API sur ce serveur")
         }
     }
 
@@ -5471,11 +5490,11 @@ function Load-ToolSettings {
             $verText = if ($ver) { $ver } else { 'inconnue - installee avant ce suivi ou jamais mise a jour via GdSJeux' }
             $OxideStatusText.Text = "Oxide installe (version $verText). Verifie/mis a jour automatiquement avec le bouton 'Verifier / installer la mise a jour' ci-dessus, ou directement avec le bouton ci-contre."
             $BtnInstallOxideFirstTime.IsEnabled = $true
-            $BtnInstallOxideFirstTime.Content = "Verifier / mettre a jour Oxide"
+            $BtnInstallOxideFirstTime.Content = (Get-GdST "Verifier / mettre a jour Oxide")
         } else {
-            $OxideStatusText.Text = "Oxide non installe sur ce serveur - il demarre en mode natif, sans plugins."
+            $OxideStatusText.Text = (Get-GdST "Oxide non installe sur ce serveur - il demarre en mode natif, sans plugins.")
             $BtnInstallOxideFirstTime.IsEnabled = $true
-            $BtnInstallOxideFirstTime.Content = "Installer Oxide sur ce serveur"
+            $BtnInstallOxideFirstTime.Content = (Get-GdST "Installer Oxide sur ce serveur")
         }
     }
 
@@ -5502,27 +5521,27 @@ function Load-ToolSettings {
     $PublicIPAutoUpdateCheck.IsChecked = [bool]$cfg.PublicIP.AutoUpdate
     $PublicIPIntervalText.Text = [string]$cfg.PublicIP.CheckIntervalMinutes
     $PublicIPNotifyDiscordCheck.IsChecked = [bool]$cfg.PublicIP.NotifyDiscord
-    $PublicIPStateText.Text = "Tache planifiee Windows: $((Get-GdSPublicIPTaskState).State)"
+    $PublicIPStateText.Text = ((Get-GdST 'Tache planifiee Windows:') + ' ' + (Get-GdST ([string]$((Get-GdSPublicIPTaskState).State))))
     $CheatWatchEnabledCheck.IsChecked = [bool]$cfg.CheatWatch.Enabled
     $CheatWatchIntervalText.Text = [string]$cfg.CheatWatch.IntervalMinutes
-    $CheatWatchStateText.Text = "Tache planifiee Windows: $((Get-PalCheatWatchTaskState).State)"
+    $CheatWatchStateText.Text = ((Get-GdST 'Tache planifiee Windows:') + ' ' + (Get-GdST ([string]$((Get-PalCheatWatchTaskState).State))))
     $DamageWatchEnabledCheck.IsChecked = [bool]$cfg.DamageWatch.Enabled
     $DamageWatchIntervalText.Text = [string]$cfg.DamageWatch.IntervalMinutes
     $DamageWatchTempBanText.Text = [string]$cfg.DamageWatch.TempBanMinutes
-    $DamageWatchStateText.Text = "Tache planifiee Windows: $((Get-PalDamageWatchTaskState).State)"
+    $DamageWatchStateText.Text = ((Get-GdST 'Tache planifiee Windows:') + ' ' + (Get-GdST ([string]$((Get-PalDamageWatchTaskState).State))))
     $AntiCrashEnabledCheck.IsChecked = [bool]$cfg.AntiCrash.Enabled
     $AntiCrashIntervalText.Text = [string]$cfg.AntiCrash.IntervalMinutes
     $AntiCrashThresholdText.Text = [string]$cfg.AntiCrash.ConsecutiveFailuresBeforeRestart
-    $AntiCrashStateText.Text = "Tache planifiee Windows: $((Get-GdSAntiCrashTaskState).State)"
+    $AntiCrashStateText.Text = ((Get-GdST 'Tache planifiee Windows:') + ' ' + (Get-GdST ([string]$((Get-GdSAntiCrashTaskState).State))))
     $AutoAnnounceEnabledCheck.IsChecked = [bool]$cfg.AutoAnnounce.Enabled
     $AutoAnnounceIntervalText.Text = [string]$cfg.AutoAnnounce.IntervalMinutes
     $AutoAnnounceMessagesText.Text = ((@($cfg.AutoAnnounce.Messages)) -join "`r`n")
-    $AutoAnnounceStateText.Text = "Tache planifiee Windows: $((Get-GdSAutoAnnounceTaskState).State)"
+    $AutoAnnounceStateText.Text = ((Get-GdST 'Tache planifiee Windows:') + ' ' + (Get-GdST ([string]$((Get-GdSAutoAnnounceTaskState).State))))
 
     if (Test-GdSAdmin) {
-        $AdminWarningText.Text = "Session administrateur detectee - la tache planifiee de sauvegarde automatique peut etre creee."
+        $AdminWarningText.Text = (Get-GdST "Session administrateur detectee - la tache planifiee de sauvegarde automatique peut etre creee.")
     } else {
-        $AdminWarningText.Text = "Attention: GDS Jeux n'est pas lance en administrateur. La creation/modification de la tache planifiee de sauvegarde automatique peut echouer. Relance 'Launch GdS Jeux.bat' avec 'Executer en tant qu'administrateur' si besoin."
+        $AdminWarningText.Text = (Get-GdST "Attention: GDS Jeux n'est pas lance en administrateur. La creation/modification de la tache planifiee de sauvegarde automatique peut echouer. Relance 'Launch GdS Jeux.bat' avec 'Executer en tant qu'administrateur' si besoin.")
     }
 }
 
@@ -5666,7 +5685,7 @@ $BtnSavePublicIP.Add_Click({
             Set-GlobalStatus 'IP publique automatique desactivee.'
         }
         Clear-GdSScheduledTasksCache
-        $PublicIPStateText.Text = "Tache planifiee Windows: $((Get-GdSPublicIPTaskState).State)"
+        $PublicIPStateText.Text = ((Get-GdST 'Tache planifiee Windows:') + ' ' + (Get-GdST ([string]$((Get-GdSPublicIPTaskState).State))))
     } 'IP publique automatique'
 })
 
@@ -5699,7 +5718,7 @@ $BtnSaveCheatWatch.Add_Click({
             Set-GlobalStatus 'Alertes triche PalDefender desactivees.'
         }
         Clear-GdSScheduledTasksCache
-        $CheatWatchStateText.Text = "Tache planifiee Windows: $((Get-PalCheatWatchTaskState).State)"
+        $CheatWatchStateText.Text = ((Get-GdST 'Tache planifiee Windows:') + ' ' + (Get-GdST ([string]$((Get-PalCheatWatchTaskState).State))))
     } 'Alertes triche'
 })
 
@@ -5729,7 +5748,7 @@ $BtnSaveDamageWatch.Add_Click({
             Set-GlobalStatus 'Surveillance des degats impossibles desactivee.'
         }
         Clear-GdSScheduledTasksCache
-        $DamageWatchStateText.Text = "Tache planifiee Windows: $((Get-PalDamageWatchTaskState).State)"
+        $DamageWatchStateText.Text = ((Get-GdST 'Tache planifiee Windows:') + ' ' + (Get-GdST ([string]$((Get-PalDamageWatchTaskState).State))))
     } 'Degats impossibles'
 })
 
@@ -5759,7 +5778,7 @@ $BtnSaveAntiCrash.Add_Click({
             Set-GlobalStatus 'Anticrash desactive.'
         }
         Clear-GdSScheduledTasksCache
-        $AntiCrashStateText.Text = "Tache planifiee Windows: $((Get-GdSAntiCrashTaskState).State)"
+        $AntiCrashStateText.Text = ((Get-GdST 'Tache planifiee Windows:') + ' ' + (Get-GdST ([string]$((Get-GdSAntiCrashTaskState).State))))
     } 'Anticrash'
 })
 
@@ -5789,7 +5808,7 @@ $BtnSaveAutoAnnounce.Add_Click({
             Set-GlobalStatus 'Annonces automatiques desactivees.'
         }
         Clear-GdSScheduledTasksCache
-        $AutoAnnounceStateText.Text = "Tache planifiee Windows: $((Get-GdSAutoAnnounceTaskState).State)"
+        $AutoAnnounceStateText.Text = ((Get-GdST 'Tache planifiee Windows:') + ' ' + (Get-GdST ([string]$((Get-GdSAutoAnnounceTaskState).State))))
     } 'Annonces automatiques'
 })
 
@@ -5865,23 +5884,23 @@ $BtnUpdateServer.Add_Click({
     Invoke-Safe {
         $BtnUpdateServer.IsEnabled = $false
         if ($asaApiPresent) {
-            $UpdateStatusText.Text = 'Verification de l''API en arriere-plan...'
+            $UpdateStatusText.Text = (Get-GdST 'Verification de l''API en arriere-plan...')
             $modulePath = Join-Path $PSScriptRoot 'Modules\GdSJeuxCore.psm1'
             $configPath = Get-GdSActiveServerConfigPath
             $script:AsaApiUpdateJob = Start-Job -ScriptBlock $script:AsaApiJobScriptBlock -ArgumentList $modulePath, $configPath, $false
         } elseif ($palDefenderPresent) {
-            $UpdateStatusText.Text = 'Verification de PalDefender en arriere-plan...'
+            $UpdateStatusText.Text = (Get-GdST 'Verification de PalDefender en arriere-plan...')
             $modulePath = Join-Path $PSScriptRoot 'Modules\GdSJeuxCore.psm1'
             $configPath = Get-GdSActiveServerConfigPath
             $script:PalDefenderUpdateJob = Start-Job -ScriptBlock $script:PalDefenderJobScriptBlock -ArgumentList $modulePath, $configPath
         } elseif ($oxidePresent) {
-            $UpdateStatusText.Text = 'Verification d''Oxide en arriere-plan...'
+            $UpdateStatusText.Text = (Get-GdST 'Verification d''Oxide en arriere-plan...')
             $modulePath = Join-Path $PSScriptRoot 'Modules\GdSJeuxCore.psm1'
             $configPath = Get-GdSActiveServerConfigPath
             $script:OxideUpdateJob = Start-Job -ScriptBlock $script:OxideJobScriptBlock -ArgumentList $modulePath, $configPath, $false
         } else {
             $script:UpdateProcess = Start-GdSServerUpdate -Validate
-            $UpdateStatusText.Text = 'Mise a jour du jeu en cours (SteamCMD)...'
+            $UpdateStatusText.Text = (Get-GdST 'Mise a jour du jeu en cours (SteamCMD)...')
         }
     } 'Lancement mise a jour'
 })
@@ -5927,7 +5946,7 @@ $BtnInstallAsaApiFirstTime.Add_Click({
         # Mise a jour : toutes les cartes, peu importe l'onglet d'ou vient le clic.
         if (-not (Show-Confirm "Verifier/installer la derniere version de l'API sur TOUTES les cartes ARK ou elle est installee ?`n`nLes cartes allumees sont sautees et listees a la fin : arrete-les d'abord pour les inclure.")) { return }
         Invoke-Safe {
-            $AsaApiStatusText.Text = 'Mise a jour de l''API sur toutes les cartes en arriere-plan...'
+            $AsaApiStatusText.Text = (Get-GdST 'Mise a jour de l''API sur toutes les cartes en arriere-plan...')
             $BtnInstallAsaApiFirstTime.IsEnabled = $false
             $script:AsaApiAllUpdateJob = Start-Job -ScriptBlock {
                 param($ModulePath, $ActiveName)
@@ -5980,7 +5999,7 @@ $BtnInstallArkPlugin.Add_Click({
     $d = New-Object System.Windows.Forms.OpenFileDialog
     $d.Filter = 'Tous les fichiers (*.*)|*.*'
     $d.Multiselect = $true
-    $d.Title = 'Choisir les fichiers de la mise a jour ArkShop'
+    $d.Title = (Get-GdST 'Choisir les fichiers de la mise a jour ArkShop')
     if ($d.ShowDialog() -ne 'OK') { return }
     $filePaths = @($d.FileNames)
     $fileList = ($filePaths | ForEach-Object { [System.IO.Path]::GetFileName($_) }) -join "`n"
@@ -6027,7 +6046,7 @@ $BtnInstallRustPlugin.Add_Click({
     if (-not (Test-GdSOxideInstalled -Cfg $cfg)) { Show-Info "Installe d'abord Oxide (bouton 'Installer Oxide sur ce serveur' ci-dessus) avant d'ajouter un plugin."; return }
     $d = New-Object System.Windows.Forms.OpenFileDialog
     $d.Filter = 'Plugin Oxide (*.cs;*.zip)|*.cs;*.zip'
-    $d.Title = "Choisir le fichier .cs (ou zip) du plugin Oxide a installer/mettre a jour"
+    $d.Title = (Get-GdST "Choisir le fichier .cs (ou zip) du plugin Oxide a installer/mettre a jour")
     if ($d.ShowDialog() -ne 'OK') { return }
     Invoke-Safe {
         $pluginName = Install-GdSRustPlugin -Cfg $cfg -Path $d.FileName
@@ -6046,7 +6065,7 @@ $BtnSearchRustMods.Add_Click({
     $query = $RustModSearchText.Text.Trim()
     if (-not $query) { Show-Info 'Entre un mot-cle a rechercher (ex: backpack, kits, economie).'; return }
     Invoke-Safe {
-        $RustModSearchStatusText.Text = 'Recherche en cours...'
+        $RustModSearchStatusText.Text = (Get-GdST 'Recherche en cours...')
         $BtnSearchRustMods.IsEnabled = $false
         try {
             $search = Search-GdSUmodPlugins -Query $query -Game 'rust'
@@ -6209,10 +6228,10 @@ $timer.Add_Tick({
             # laisser desactive indefiniment sans explication.
             try {
                 $script:UpdateProcess = Start-GdSServerUpdate -Validate
-                $UpdateStatusText.Text = 'Mise a jour du jeu en cours (SteamCMD)...'
+                $UpdateStatusText.Text = (Get-GdST 'Mise a jour du jeu en cours (SteamCMD)...')
             } catch {
                 Set-GlobalStatus "Erreur lancement mise a jour du jeu: $($_.Exception.Message)" $true
-                $UpdateStatusText.Text = 'Mise a jour du jeu non lancee (voir statut).'
+                $UpdateStatusText.Text = (Get-GdST 'Mise a jour du jeu non lancee (voir statut).')
                 $BtnUpdateServer.IsEnabled = $true
             }
         }
@@ -6229,10 +6248,10 @@ $timer.Add_Tick({
             $script:PalDefenderUpdateJob = $null
             try {
                 $script:UpdateProcess = Start-GdSServerUpdate -Validate
-                $UpdateStatusText.Text = 'Mise a jour du jeu en cours (SteamCMD)...'
+                $UpdateStatusText.Text = (Get-GdST 'Mise a jour du jeu en cours (SteamCMD)...')
             } catch {
                 Set-GlobalStatus "Erreur lancement mise a jour du jeu: $($_.Exception.Message)" $true
-                $UpdateStatusText.Text = 'Mise a jour du jeu non lancee (voir statut).'
+                $UpdateStatusText.Text = (Get-GdST 'Mise a jour du jeu non lancee (voir statut).')
                 $BtnUpdateServer.IsEnabled = $true
             }
         }
@@ -6305,10 +6324,10 @@ $timer.Add_Tick({
             # "Verifier / installer la mise a jour" pour un profil Rust avec Oxide deja installe.
             try {
                 $script:UpdateProcess = Start-GdSServerUpdate -Validate
-                $UpdateStatusText.Text = 'Mise a jour du jeu en cours (SteamCMD)...'
+                $UpdateStatusText.Text = (Get-GdST 'Mise a jour du jeu en cours (SteamCMD)...')
             } catch {
                 Set-GlobalStatus "Erreur lancement mise a jour du jeu: $($_.Exception.Message)" $true
-                $UpdateStatusText.Text = 'Mise a jour du jeu non lancee (voir statut).'
+                $UpdateStatusText.Text = (Get-GdST 'Mise a jour du jeu non lancee (voir statut).')
                 $BtnUpdateServer.IsEnabled = $true
             }
         }
@@ -6483,7 +6502,7 @@ $timer.Add_Tick({
                     Set-GlobalStatus $summary ($ok -ne $results.Count)
                     Show-Info "$summary`n$latestLine`n`n$($lines -join "`n")"
                 } catch {
-                    $BulkActionsStatusText.Text = 'Mise a jour groupee en erreur.'
+                    $BulkActionsStatusText.Text = (Get-GdST 'Mise a jour groupee en erreur.')
                     Set-GlobalStatus "Erreur mise a jour groupee: $($_.Exception.Message)" $true
                     Show-Info "Erreur pendant la mise a jour groupee:`n$($_.Exception.Message)"
                 }
@@ -6963,7 +6982,7 @@ function Build-ServerTabs {
     $addGameBtn.BorderThickness = 0
     $addGameBtn.Background = '#1c2620'
     $addGameBtn.Foreground = 'White'
-    $addGameBtn.ToolTip = 'Nouvelle categorie / nouveau serveur'
+    $addGameBtn.ToolTip = (Get-GdST 'Nouvelle categorie / nouveau serveur')
     $addGameBtn.Add_Click({ Invoke-Safe { & $newServerFromTabs $null } 'Nouvelle categorie' }.GetNewClosure())
     [void]$GameGroupsPanel.Children.Add($addGameBtn)
 
@@ -6996,7 +7015,7 @@ function Build-ServerTabs {
         $closeBtn.BorderThickness = 0
         $closeBtn.Background = 'Transparent'
         $closeBtn.Foreground = '#9db3a4'
-        $closeBtn.ToolTip = 'Fermer ce profil (le masquer des onglets)'
+        $closeBtn.ToolTip = (Get-GdST 'Fermer ce profil (le masquer des onglets)')
         $closeBtn.Add_Click({ Invoke-Safe { Close-GdSProfile -Name $serverName } 'Fermeture du profil' }.GetNewClosure())
 
         $content = New-Object System.Windows.Controls.StackPanel
@@ -7103,6 +7122,7 @@ function Show-ReopenProfileDialog {
     </Grid>
 </Window>
 '@
+    Invoke-GdSLocalizeXaml -Xaml $dlgXaml
     $dlgReader = New-Object System.Xml.XmlNodeReader $dlgXaml
     $dlg = [Windows.Markup.XamlReader]::Load($dlgReader)
     $dlg.Owner = $window
@@ -7173,10 +7193,10 @@ function Start-GdSNewServerInstall {
         $script:UpdateProcess = Start-GdSServerUpdate
         $BtnUpdateServer.IsEnabled = $false
         if ($game -eq 'FarmingSimulator25') {
-            $UpdateStatusText.Text = 'Installation FS25 en cours (SteamCMD - connexion Steam possible)...'
+            $UpdateStatusText.Text = (Get-GdST 'Installation FS25 en cours (SteamCMD - connexion Steam possible)...')
             Set-GlobalStatus "Serveur '$($Name)' cree - SteamCMD peut demander le mot de passe/Steam Guard dans sa propre fenetre."
         } else {
-            $UpdateStatusText.Text = 'Installation en cours (SteamCMD)...'
+            $UpdateStatusText.Text = (Get-GdST 'Installation en cours (SteamCMD)...')
             Set-GlobalStatus "Serveur '$($Name)' cree - installation SteamCMD de $game en cours (progression sous le bouton Mettre a jour du Tableau de bord)."
         }
     } else {
@@ -7415,6 +7435,7 @@ function Show-NewServerDialog {
     </Grid>
 </Window>
 '@
+    Invoke-GdSLocalizeXaml -Xaml $dlgXaml
     $dlgReader = New-Object System.Xml.XmlNodeReader $dlgXaml
     $dlg = [Windows.Markup.XamlReader]::Load($dlgReader)
     # Au premier lancement, la fenetre principale n'est pas encore affichee : WPF refuse alors
@@ -7473,7 +7494,7 @@ function Show-NewServerDialog {
     }
     if ($Game) {
         $gameCombo.Visibility = 'Collapsed'
-        $gameLabel.Text = 'Jeu :'
+        $gameLabel.Text = (Get-GdST 'Jeu :')
         $gameFixedText.Text = if ($gameNames.ContainsKey($Game)) { $gameNames[$Game] } else { $Game }
         $gameFixedText.Visibility = 'Visible'
     }
@@ -7688,7 +7709,7 @@ function Show-GdSClusterJoinPathsDialog {
        Rejoindre un cluster sur l'autre PC sans rien ecrire a la main (demande du 2026-12-25). #>
     param([Parameter(Mandatory)][string[]]$Paths)
     $dlg = New-Object System.Windows.Window
-    $dlg.Title = 'Cluster ARK - chemin pour rejoindre'
+    $dlg.Title = (Get-GdST 'Cluster ARK - chemin pour rejoindre')
     $dlg.SizeToContent = 'WidthAndHeight'
     $dlg.WindowStartupLocation = 'CenterOwner'
     try { $dlg.Owner = $window } catch {}
@@ -7696,7 +7717,7 @@ function Show-GdSClusterJoinPathsDialog {
     $panel = New-Object System.Windows.Controls.StackPanel
     $panel.Margin = '14'
     $intro = New-Object System.Windows.Controls.TextBlock
-    $intro.Text = "Clique sur Copier, puis colle le chemin dans Rejoindre un cluster sur l'autre PC.`nMeme reseau : le chemin avec le nom du PC. A travers un VPN (WireGuard) : celui avec l'adresse IP du VPN."
+    $intro.Text = (Get-GdST "Clique sur Copier, puis colle le chemin dans Rejoindre un cluster sur l'autre PC.`nMeme reseau : le chemin avec le nom du PC. A travers un VPN (WireGuard) : celui avec l'adresse IP du VPN.")
     $intro.TextWrapping = 'Wrap'
     $intro.MaxWidth = 520
     $intro.Margin = '0,0,0,10'
@@ -7715,7 +7736,7 @@ function Show-GdSClusterJoinPathsDialog {
         $box.Margin = '0,0,8,0'
         [void]$row.Children.Add($box)
         $btn = New-Object System.Windows.Controls.Button
-        $btn.Content = 'Copier'
+        $btn.Content = (Get-GdST 'Copier')
         $btn.Padding = '10,2'
         $btn.Tag = $p
         $btn.Add_Click({
@@ -7732,7 +7753,7 @@ function Show-GdSClusterJoinPathsDialog {
     $status.Margin = '0,4,0,8'
     [void]$panel.Children.Add($status)
     $close = New-Object System.Windows.Controls.Button
-    $close.Content = 'Fermer'
+    $close.Content = (Get-GdST 'Fermer')
     $close.Padding = '14,3'
     $close.HorizontalAlignment = 'Right'
     $close.IsCancel = $true
@@ -7854,9 +7875,22 @@ $script:AutoStartTimer.Add_Tick({
 })
 if ($script:AutoStartAtOpen.Count -gt 0) { $script:AutoStartTimer.Start() }
 
+# Langue de la fenetre : enregistree dans ui-settings.json, appliquee au prochain demarrage.
+$CmbUiLanguage.SelectedIndex = $(if ($script:GdSUiLanguage -eq 'en') { 1 } else { 0 })
+$CmbUiLanguage.Add_SelectionChanged({
+    Invoke-Safe {
+        $item = $CmbUiLanguage.SelectedItem
+        if ($null -eq $item) { return }
+        $lang = [string]$item.Tag
+        if ($lang -eq (Get-GdSUiLanguage -Root $PSScriptRoot)) { $UiLanguageStatusText.Text = ''; return }
+        Set-GdSUiLanguage -Language $lang -Root $PSScriptRoot
+        $UiLanguageStatusText.Text = 'Redemarre GDS Jeux pour changer la langue. / Restart GDS Jeux to change the language.'
+    }
+})
+
 $BtnUpdateApp.Add_Click({
     Invoke-Safe {
-        $AppUpdateStatusText.Text = 'Verification de la derniere version...'
+        $AppUpdateStatusText.Text = (Get-GdST 'Verification de la derniere version...')
         Invoke-GdSUiRender
         $check = Get-GdSUpdateCheck
         if ($check.State -ne 'Available') {
