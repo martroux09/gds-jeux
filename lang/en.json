@@ -1326,5 +1326,13 @@
   "Cluster {0} - dossier {1} ({2}).": "Cluster {0} - folder {1} ({2}).",
   "Le service {0} tourne maintenant sous le compte {1}.": "The service {0} now runs under the account {1}.",
   "joignable": "reachable",
-  "NE REPOND PAS": "NOT RESPONDING"
+  "NE REPOND PAS": "NOT RESPONDING",
+  "Ceci va DEFINITIVEMENT :\n\n- Arreter et desinstaller le service Windows et toutes les taches planifiees de '{0}'\n- Compresser (7z) tout le dossier d'installation de '{1}' dans servers_archive\n- Supprimer le dossier original UNE FOIS l'archive verifiee\n- Retirer '{2}' de la liste des serveurs\n\nCette action n'est pas facilement reversible et peut prendre plusieurs minutes (compression) - la fenetre reste utilisable pendant ce temps. Continuer ?": "This will PERMANENTLY:\n\n- Stop and uninstall the Windows service and all scheduled tasks of '{0}'\n- Compress (7z) the whole install folder of '{1}' into servers_archive\n- Delete the original folder ONCE the archive is checked\n- Remove '{2}' from the server list\n\nThis action is not easy to undo and can take several minutes (compression) - the window stays usable meanwhile. Continue?",
+  "Vider la carte ARK active ?\n\nLe serveur sera arrete si necessaire. GdS va d'abord creer une sauvegarde de securite, puis supprimer le monde actif, les profils joueur et les tribus dans le dossier SavedArks de cette carte.\n\nLes backups de l'onglet Sauvegardes ne seront pas supprimes; tu pourras restaurer une sauvegarde apres.": "Wipe the active ARK map?\n\nThe server will be stopped if needed. GDS Jeux first makes a safety backup, then deletes the active world, player profiles and tribes in this map's SavedArks folder.\n\nThe backups in the Backups tab are not deleted; you can restore a backup afterwards.",
+  "Deployer la boutique (ArkShopTest) sur tous les serveurs ARK ?\n\nLes serveurs vont s'ARRETER (les joueurs connectes seront deconnectes), la configuration de la boutique sera copiee, puis les serveurs redemarreront automatiquement. Si un seul serveur echoue a s'arreter, l'operation entiere est annulee (rien n'est modifie).\n\nCa peut prendre plusieurs minutes.": "Deploy the shop (ArkShopTest) to all ARK servers?\n\nThe servers will STOP (connected players will be disconnected), the shop configuration will be copied, then the servers restart automatically. If even one server fails to stop, the whole operation is cancelled (nothing is changed).\n\nThis can take several minutes.",
+  "Installe/active PalDefender pour un journal exploitable, ou demarre le serveur.": "Install/turn on PalDefender for a usable log, or start the server.",
+  "Arret du serveur...": "Stopping the server...",
+  "Serveur et services arretes.": "Server and services stopped.",
+  "Verification de l'archive (test CRC)...": "Checking the archive (CRC test)...",
+  "Suppression du dossier original...": "Deleting the original folder..."
 }

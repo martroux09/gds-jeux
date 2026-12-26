@@ -133,6 +133,8 @@ Describe 'Langue de la fenetre' {
         Get-GdST "Erreur (Actualisation backups):`nService Windows supprime." | Should Be "Error (Refreshing backups):`nWindows service removed."
         Get-GdST 'Cluster 123 - dossier D:\cluster (joignable).' | Should Be 'Cluster 123 - folder D:\cluster (reachable).'
         Get-GdST 'Joueurs en ligne: 4' | Should Be 'Players online: 4'
+        Get-GdST "Suppression de 'Ark1' : Arret du serveur..." | Should Be "Deleting 'Ark1': Stopping the server..."
+        (Get-GdST "Ceci va DEFINITIVEMENT :`n`n- Arreter et desinstaller le service Windows et toutes les taches planifiees de 'A'").StartsWith('This will PERMANENTLY:') | Should Be $true
         Get-GdST "Tu n'as pas encore de serveur dans GDS Jeux.`n`nChoisis le jeu, donne un nom a ton serveur et un dossier ou l'installer." |
             Should Be "You don't have a server in GDS Jeux yet.`n`nPick the game, give your server a name and a folder to install it in."
     }
