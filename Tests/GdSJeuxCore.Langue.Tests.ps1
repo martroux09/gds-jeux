@@ -71,8 +71,9 @@ Describe 'Langue de la fenetre' {
         Test-GdSUpdateProtectedPath -RelativePath 'ui-settings.json' | Should Be $true
     }
 
-    It 'chaque texte de lang\en.json existe dans GdSJeux.ps1' {
-        $script = [System.IO.File]::ReadAllText((Join-Path $repoRoot 'GdSJeux.ps1'), [System.Text.Encoding]::UTF8)
+    It 'chaque texte de lang\en.json existe dans GdSJeux.ps1 ou le module' {
+        $script = [System.IO.File]::ReadAllText((Join-Path $repoRoot 'GdSJeux.ps1'), [System.Text.Encoding]::UTF8) +
+            [System.IO.File]::ReadAllText((Join-Path $repoRoot 'Modules\GdSJeuxCore.psm1'), [System.Text.Encoding]::UTF8)
         $json = [System.IO.File]::ReadAllText((Join-Path $repoRoot 'lang\en.json'), [System.Text.Encoding]::UTF8) | ConvertFrom-Json
         $orphans = @()
         foreach ($p in $json.PSObject.Properties) {
@@ -92,6 +93,23 @@ Describe 'Langue de la fenetre' {
         Invoke-GdSLocalizeXaml -Xaml $x
         $x.OuterXml.Contains('Content="Start"') | Should Be $true
         $x.OuterXml.Contains('Header="Dashboard"') | Should Be $true
+    }
+
+    It 'les champs de l''onglet Configuration ont tous leur traduction' {
+        Initialize-GdSLanguage -Root $root -Language 'en' | Out-Null
+        $missing = @()
+        $adapters = & (Get-Module GdSJeuxCore) { $script:GameAdapters }
+        @($adapters.Keys).Count | Should Be 5
+        foreach ($game in @($adapters.Keys)) {
+            foreach ($f in @($adapters[$game].ConfigFields)) {
+                foreach ($t in @([string]$f.Label, [string]$f.Group, [string]$f.Description)) {
+                    if ($t -and (Get-GdST $t) -ceq $t -and $t -notin @('Description','Cluster','Mods','XP','Stamina.')) { $missing += $t }
+                }
+            }
+        }
+        ($missing -join ' | ') | Should Be ''
+        Get-GdST 'Nom de session (visible dans le browser de serveurs)' | Should Be 'Session name (shown in the server browser)'
+        Get-GdST 'Absent' | Should Be 'Missing'
     }
 
     Initialize-GdSLanguage -Root $root -Language 'fr' | Out-Null

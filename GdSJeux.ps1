@@ -2288,7 +2288,7 @@ function Update-BulkActionsUI {
        partir de 2. #>
     $game = Get-GdSActiveGameName
     $names = @(Get-GdSServerNamesForGame -Game $game)
-    $BulkActionsGameText.Text = "Tous les $(Get-GdSGameDisplayName -Game $game) ($($names.Count)) :"
+    $BulkActionsGameText.Text = "$(Get-GdST 'Tous les') $(Get-GdSGameDisplayName -Game $game) ($($names.Count)) :"
     $enabled = $names.Count -ge 2
     $BtnBulkStart.IsEnabled = $enabled
     $BtnBulkUpdate.IsEnabled = $enabled
@@ -3035,7 +3035,7 @@ function Refresh-ScheduledRestartUI {
     }
     $ScheduledRestartUpdateCheck.IsChecked = $updateBeforeRestart
     $state = Get-GdSScheduledRestartTaskState
-    $ScheduledRestartStateText.Text = "Tache planifiee Windows: $($state.State)"
+    $ScheduledRestartStateText.Text = ((Get-GdST 'Tache planifiee Windows:') + ' ' + (Get-GdST ([string]$($state.State))))
 }
 
 $BtnSaveScheduledRestart.Add_Click({
@@ -3337,7 +3337,7 @@ function Refresh-BackupsUI {
     }
 
     $taskState = Get-GdSAutoBackupTaskState
-    $AutoBackupTaskStateText.Text = "Tache planifiee Windows: $($taskState.State)"
+    $AutoBackupTaskStateText.Text = ((Get-GdST 'Tache planifiee Windows:') + ' ' + (Get-GdST ([string]$($taskState.State))))
 }
 
 function Refresh-AutoBackupFields {
@@ -3356,7 +3356,7 @@ function Refresh-AutoBackupFields {
     $BackupSummaryEnabledCheck.IsChecked = $summaryEnabled
     $BackupSummaryTimeText.Text = $summaryTime
     $summaryState = Get-GdSBackupSummaryTaskState
-    $BackupSummaryTaskStateText.Text = "Tache planifiee Windows: $($summaryState.State)"
+    $BackupSummaryTaskStateText.Text = ((Get-GdST 'Tache planifiee Windows:') + ' ' + (Get-GdST ([string]$($summaryState.State))))
 }
 
 $BtnBackupNow.Add_Click({
@@ -3584,7 +3584,7 @@ function Build-GdSDynamicFields {
 
     foreach ($groupName in $groups.Keys) {
         $box = New-Object System.Windows.Controls.GroupBox
-        $box.Header = $groupName
+        $box.Header = (Get-GdST ([string]$groupName))
         # Marges/padding resserres (demande utilisateur 2026-09-20 : que la config ARK tienne sans
         # defiler). Ancien : marge 10, padding 8, lignes 3px. Partage avec l'assistant Nouveau serveur.
         $box.Margin = '0,0,0,6'
@@ -3599,7 +3599,7 @@ function Build-GdSDynamicFields {
             $row.Margin = '0,1,0,1'
 
             $label = New-Object System.Windows.Controls.TextBlock
-            $label.Text = $f.Label
+            $label.Text = (Get-GdST ([string]$f.Label))
             $label.Width = 260
             $label.VerticalAlignment = 'Center'
             $row.Children.Add($label) | Out-Null
@@ -3638,7 +3638,7 @@ function Build-GdSDynamicFields {
                 # Description montree dans l'encart flottant quand ce champ prend le focus, cachee quand
                 # il le perd. GetNewClosure fige $fdesc et $ctrl de CETTE iteration (sinon toutes les
                 # lignes partageraient le dernier champ de la boucle).
-                $fdesc = [string]$f.Description
+                $fdesc = Get-GdST ([string]$f.Description)
                 $ctrl.Add_GotFocus({ $descText.Text = $fdesc; $descPopup.PlacementTarget = $ctrl; $descPopup.IsOpen = $true }.GetNewClosure())
                 $ctrl.Add_LostFocus({ $descPopup.IsOpen = $false }.GetNewClosure())
             }
@@ -5520,22 +5520,22 @@ function Load-ToolSettings {
     $PublicIPAutoUpdateCheck.IsChecked = [bool]$cfg.PublicIP.AutoUpdate
     $PublicIPIntervalText.Text = [string]$cfg.PublicIP.CheckIntervalMinutes
     $PublicIPNotifyDiscordCheck.IsChecked = [bool]$cfg.PublicIP.NotifyDiscord
-    $PublicIPStateText.Text = "Tache planifiee Windows: $((Get-GdSPublicIPTaskState).State)"
+    $PublicIPStateText.Text = ((Get-GdST 'Tache planifiee Windows:') + ' ' + (Get-GdST ([string]$((Get-GdSPublicIPTaskState).State))))
     $CheatWatchEnabledCheck.IsChecked = [bool]$cfg.CheatWatch.Enabled
     $CheatWatchIntervalText.Text = [string]$cfg.CheatWatch.IntervalMinutes
-    $CheatWatchStateText.Text = "Tache planifiee Windows: $((Get-PalCheatWatchTaskState).State)"
+    $CheatWatchStateText.Text = ((Get-GdST 'Tache planifiee Windows:') + ' ' + (Get-GdST ([string]$((Get-PalCheatWatchTaskState).State))))
     $DamageWatchEnabledCheck.IsChecked = [bool]$cfg.DamageWatch.Enabled
     $DamageWatchIntervalText.Text = [string]$cfg.DamageWatch.IntervalMinutes
     $DamageWatchTempBanText.Text = [string]$cfg.DamageWatch.TempBanMinutes
-    $DamageWatchStateText.Text = "Tache planifiee Windows: $((Get-PalDamageWatchTaskState).State)"
+    $DamageWatchStateText.Text = ((Get-GdST 'Tache planifiee Windows:') + ' ' + (Get-GdST ([string]$((Get-PalDamageWatchTaskState).State))))
     $AntiCrashEnabledCheck.IsChecked = [bool]$cfg.AntiCrash.Enabled
     $AntiCrashIntervalText.Text = [string]$cfg.AntiCrash.IntervalMinutes
     $AntiCrashThresholdText.Text = [string]$cfg.AntiCrash.ConsecutiveFailuresBeforeRestart
-    $AntiCrashStateText.Text = "Tache planifiee Windows: $((Get-GdSAntiCrashTaskState).State)"
+    $AntiCrashStateText.Text = ((Get-GdST 'Tache planifiee Windows:') + ' ' + (Get-GdST ([string]$((Get-GdSAntiCrashTaskState).State))))
     $AutoAnnounceEnabledCheck.IsChecked = [bool]$cfg.AutoAnnounce.Enabled
     $AutoAnnounceIntervalText.Text = [string]$cfg.AutoAnnounce.IntervalMinutes
     $AutoAnnounceMessagesText.Text = ((@($cfg.AutoAnnounce.Messages)) -join "`r`n")
-    $AutoAnnounceStateText.Text = "Tache planifiee Windows: $((Get-GdSAutoAnnounceTaskState).State)"
+    $AutoAnnounceStateText.Text = ((Get-GdST 'Tache planifiee Windows:') + ' ' + (Get-GdST ([string]$((Get-GdSAutoAnnounceTaskState).State))))
 
     if (Test-GdSAdmin) {
         $AdminWarningText.Text = (Get-GdST "Session administrateur detectee - la tache planifiee de sauvegarde automatique peut etre creee.")
@@ -5684,7 +5684,7 @@ $BtnSavePublicIP.Add_Click({
             Set-GlobalStatus 'IP publique automatique desactivee.'
         }
         Clear-GdSScheduledTasksCache
-        $PublicIPStateText.Text = "Tache planifiee Windows: $((Get-GdSPublicIPTaskState).State)"
+        $PublicIPStateText.Text = ((Get-GdST 'Tache planifiee Windows:') + ' ' + (Get-GdST ([string]$((Get-GdSPublicIPTaskState).State))))
     } 'IP publique automatique'
 })
 
@@ -5717,7 +5717,7 @@ $BtnSaveCheatWatch.Add_Click({
             Set-GlobalStatus 'Alertes triche PalDefender desactivees.'
         }
         Clear-GdSScheduledTasksCache
-        $CheatWatchStateText.Text = "Tache planifiee Windows: $((Get-PalCheatWatchTaskState).State)"
+        $CheatWatchStateText.Text = ((Get-GdST 'Tache planifiee Windows:') + ' ' + (Get-GdST ([string]$((Get-PalCheatWatchTaskState).State))))
     } 'Alertes triche'
 })
 
@@ -5747,7 +5747,7 @@ $BtnSaveDamageWatch.Add_Click({
             Set-GlobalStatus 'Surveillance des degats impossibles desactivee.'
         }
         Clear-GdSScheduledTasksCache
-        $DamageWatchStateText.Text = "Tache planifiee Windows: $((Get-PalDamageWatchTaskState).State)"
+        $DamageWatchStateText.Text = ((Get-GdST 'Tache planifiee Windows:') + ' ' + (Get-GdST ([string]$((Get-PalDamageWatchTaskState).State))))
     } 'Degats impossibles'
 })
 
@@ -5777,7 +5777,7 @@ $BtnSaveAntiCrash.Add_Click({
             Set-GlobalStatus 'Anticrash desactive.'
         }
         Clear-GdSScheduledTasksCache
-        $AntiCrashStateText.Text = "Tache planifiee Windows: $((Get-GdSAntiCrashTaskState).State)"
+        $AntiCrashStateText.Text = ((Get-GdST 'Tache planifiee Windows:') + ' ' + (Get-GdST ([string]$((Get-GdSAntiCrashTaskState).State))))
     } 'Anticrash'
 })
 
@@ -5807,7 +5807,7 @@ $BtnSaveAutoAnnounce.Add_Click({
             Set-GlobalStatus 'Annonces automatiques desactivees.'
         }
         Clear-GdSScheduledTasksCache
-        $AutoAnnounceStateText.Text = "Tache planifiee Windows: $((Get-GdSAutoAnnounceTaskState).State)"
+        $AutoAnnounceStateText.Text = ((Get-GdST 'Tache planifiee Windows:') + ' ' + (Get-GdST ([string]$((Get-GdSAutoAnnounceTaskState).State))))
     } 'Annonces automatiques'
 })
 
