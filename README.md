@@ -28,6 +28,16 @@ ne communique avec aucune autre installation.
 Le seul accès Internet que GDS Jeux fait pour lui-même est de **lire** la page publique des versions
 pour savoir si une nouvelle version existe. Il te demande toujours avant de l'installer.
 
+## GDS Jeux peut rester fermé
+
+Tes serveurs continuent de tourner quand tu fermes la fenêtre de GDS Jeux, et les automatismes aussi
+(redémarrages, sauvegardes, annonces). Sous Windows, ce sont des tâches planifiées Windows ; sous
+Linux, des services systemd. Ouvre GDS Jeux seulement pour régler ou surveiller tes serveurs.
+
+*GDS Jeux can stay closed: your servers and automations (restarts, backups, announcements) keep
+running after you close the window, as Windows scheduled tasks on Windows and systemd services on
+Linux.*
+
 ## Installation rapide
 
 1. Télécharge le fichier `GdSJeux-Windows-x.y.z.zip` dans la section **Releases** de ce dépôt.
