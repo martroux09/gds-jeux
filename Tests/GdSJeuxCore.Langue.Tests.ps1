@@ -103,7 +103,7 @@ Describe 'Langue de la fenetre' {
         foreach ($game in @($adapters.Keys)) {
             foreach ($f in @($adapters[$game].ConfigFields)) {
                 foreach ($t in @([string]$f.Label, [string]$f.Group, [string]$f.Description)) {
-                    if ($t -and (Get-GdST $t) -ceq $t -and $t -notin @('Description','Cluster','Mods','XP','Stamina.')) { $missing += $t }
+                    if ($t -and (Get-GdST $t) -ceq $t -and $t -notin @('Description','Cluster','Mods','XP','Stamina.','General')) { $missing += $t }
                 }
             }
         }

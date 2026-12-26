@@ -510,5 +510,8 @@
   "Crafting speed pour le joueur; bonus special selon creature.": "Crafting speed for the player; special bonus depending on the creature.",
   "Tache planifiee Windows:": "Windows scheduled task:",
   "Absent": "Missing",
-  "Tous les": "All"
+  "Tous les": "All",
+  "GDS Jeux peut rester ferme : tes serveurs et les automatismes (redemarrages, sauvegardes, annonces) continuent de tourner en taches planifiees Windows. Ouvre GDS Jeux seulement pour regler ou surveiller.": "GDS Jeux can stay closed: your servers and automations (restarts, backups, announcements) keep running as Windows scheduled tasks. Open GDS Jeux only to change settings or check on your servers.",
+  "Texte affiche sous le nom du serveur dans le navigateur de serveurs.": "Text shown under the server name in the server browser.",
+  "Taux d'experience": "Experience rate"
 }

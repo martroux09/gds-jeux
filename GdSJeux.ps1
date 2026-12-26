@@ -1470,6 +1470,7 @@ try { $script:GdSUiLanguage = Initialize-GdSLanguage -Root $PSScriptRoot } catch
                                     </ComboBox>
                                 </StackPanel>
                                 <TextBlock Name="UiLanguageStatusText" Foreground="#9db3a4" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                                <TextBlock Text="GDS Jeux peut rester ferme : tes serveurs et les automatismes (redemarrages, sauvegardes, annonces) continuent de tourner en taches planifiees Windows. Ouvre GDS Jeux seulement pour regler ou surveiller." Foreground="#9db3a4" TextWrapping="Wrap" Margin="0,8,0,0"/>
                             </StackPanel>
                         </Border>
 
