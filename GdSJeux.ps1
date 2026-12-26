@@ -2847,11 +2847,12 @@ function Start-PalPendingAction {
 
 function Cancel-PalPendingAction {
     if (-not $script:PendingAction) { return }
-    $noun = Get-GdSActionNoun $script:PendingAction.Action
+    # Phrase entiere (et non "$noun programme annule.") pour qu'elle se traduise telle quelle.
+    $cancelMsg = if ($script:PendingAction.Action -eq 'Restart') { 'Redemarrage programme annule.' } else { 'Arret programme annule.' }
     $script:PendingAction = $null
     Update-PendingActionUI
-    Send-GdSAnnouncement -Kind Restart -Message "$noun programme annule."
-    Set-GlobalStatus "$noun programme annule."
+    Send-GdSAnnouncement -Kind Restart -Message $cancelMsg
+    Set-GlobalStatus $cancelMsg
 }
 
 function Step-PalPendingAction {
@@ -3295,7 +3296,7 @@ $BtnChatSend.Add_Click({
         # Generique par jeu (adapter.SendIngameMessage) au lieu d'un appel direct a l'API REST
         # Palworld - celle-ci n'existe pas pour ARK, ce bouton ne faisait donc rien d'utile
         # (voire plantait) sur un profil ARK avant l'ajout du chat ARK aujourd'hui.
-        Send-GdSIngameAnnounce -Message $msg
+        Send-GdSIngameAnnounce -Message $msg -Raw
         $ChatSendText.Text = ''
         Set-GlobalStatus 'Message envoye aux joueurs.'
     } 'Envoi message chat'
@@ -3305,7 +3306,7 @@ $BtnBroadcastQuick.Add_Click({
     Invoke-Safe {
         # Generique par jeu (meme correctif que BtnChatSend) au lieu d'un appel direct a l'API
         # REST Palworld, qui n'existe pas pour ARK.
-        Send-GdSIngameAnnounce -Message $QuickMessageBox.Text
+        Send-GdSIngameAnnounce -Message $QuickMessageBox.Text -Raw
         Set-GlobalStatus 'Annonce envoyee.'
     } 'Annonce'
 })

@@ -2387,12 +2387,12 @@ function Get-GdSServerPlayerCount {
 
 function Invoke-GdSKickPlayer {
     param([Parameter(Mandatory)][string]$UserId, [string]$Message = 'Expulse par un administrateur.')
-    & (Get-GdSGameAdapter).KickPlayer (Get-GdSConfig) $UserId $Message
+    & (Get-GdSGameAdapter).KickPlayer (Get-GdSConfig) $UserId (Get-GdST $Message)
 }
 
 function Invoke-GdSBanPlayer {
     param([Parameter(Mandatory)][string]$UserId, [string]$Message = 'Banni par un administrateur.')
-    & (Get-GdSGameAdapter).BanPlayer (Get-GdSConfig) $UserId $Message
+    & (Get-GdSGameAdapter).BanPlayer (Get-GdSConfig) $UserId (Get-GdST $Message)
 }
 
 function Get-GdSBanList {
@@ -2569,14 +2569,20 @@ function Send-GdSDiscordMessage {
         [ValidateSet('Backup', 'Restart', 'Online', 'Cheat', 'Test', 'General')]
         [string]$Kind = 'General',
         [string]$ImagePath,
-        [string]$ServerName = (Get-GdSActiveServerName)
+        [string]$ServerName = (Get-GdSActiveServerName),
+        # Texte deja ecrit par quelqu'un (ligne du journal anti-triche, message de test) : envoye tel quel.
+        [switch]$Raw
     )
     $cfg = (Get-GdSConfigFor -ServerName $ServerName).Config
     if (-not $cfg.Discord -or -not $cfg.Discord.Enabled -or [string]::IsNullOrWhiteSpace($cfg.Discord.WebhookUrl)) { return }
     $theme = $script:DiscordEmbedThemes[$Kind]
+    # Langue choisie (Parametres > Langue) : Convert-GdSDiscordMessage reconnait le texte francais
+    # d'origine, la traduction se fait donc APRES, sur le texte final.
+    $description = Convert-GdSDiscordMessage -Message $Message -Discord $cfg.Discord
+    if (-not $Raw) { $description = Get-GdST $description }
     $embed = @{
-        title       = "$($theme.Emoji) $($theme.Title)"
-        description = Convert-GdSDiscordMessage -Message $Message -Discord $cfg.Discord
+        title       = "$($theme.Emoji) $(Get-GdST $theme.Title)"
+        description = $description
         color       = $theme.Color
         footer      = @{ text = Get-GdSDiscordFooterText -ServerName $ServerName }
         timestamp   = (Get-Date).ToUniversalTime().ToString('o')
@@ -2608,16 +2614,19 @@ function Send-GdSArkClusterDiscordMessage {
         [Parameter(Mandatory)][string]$Message,
         [ValidateSet('Backup', 'Restart', 'Online', 'Cheat', 'Test', 'General')]
         [string]$Kind = 'General',
-        [string]$ImagePath
+        [string]$ImagePath,
+        [switch]$Raw
     )
     $clusterCfg = Get-GdSArkClusterDiscordConfig
     if (-not $clusterCfg -or [string]::IsNullOrWhiteSpace($clusterCfg.WebhookUrl)) { return }
     $theme = $script:DiscordEmbedThemes[$Kind]
+    $description = Convert-GdSDiscordMessage -Message $Message -Discord $clusterCfg
+    if (-not $Raw) { $description = Get-GdST $description }
     $embed = @{
-        title       = "$($theme.Emoji) $($theme.Title)"
-        description = Convert-GdSDiscordMessage -Message $Message -Discord $clusterCfg
+        title       = "$($theme.Emoji) $(Get-GdST $theme.Title)"
+        description = $description
         color       = $theme.Color
-        footer      = @{ text = 'GDS Jeux - Cluster ARK' }
+        footer      = @{ text = (Get-GdST 'GDS Jeux - Cluster ARK') }
         timestamp   = (Get-Date).ToUniversalTime().ToString('o')
     }
     Send-GdSDiscordWebhookEmbed -WebhookUrl $clusterCfg.WebhookUrl -Embed $embed -ImagePath $ImagePath
@@ -2646,7 +2655,13 @@ function Send-GdSIngameAnnounce {
       silencieux si le serveur est arrete ou si l'API REST n'est pas activee. -ServerName
       optionnel (defaut: serveur actif), pour un AUTRE profil sans y basculer.
     #>
-    param([Parameter(Mandatory)][string]$Message, [string]$ServerName = (Get-GdSActiveServerName))
+    param(
+        [Parameter(Mandatory)][string]$Message,
+        [string]$ServerName = (Get-GdSActiveServerName),
+        # Texte ecrit par l'administrateur (chat, annonces automatiques) : envoye tel quel.
+        [switch]$Raw
+    )
+    if (-not $Raw) { $Message = Get-GdST $Message }
     try {
         if ((Get-GdSServerStatusFor -ServerName $ServerName).Running) {
             $resolved = Get-GdSConfigFor -ServerName $ServerName
@@ -3555,7 +3570,7 @@ function Stop-GdSServer {
 
     if ($Graceful) {
         $cfg = Get-GdSConfig
-        $sentOk = & (Get-GdSGameAdapter).StopGraceful $cfg $WaitSeconds $Message
+        $sentOk = & (Get-GdSGameAdapter).StopGraceful $cfg $WaitSeconds (Get-GdST $Message)
         if ($sentOk) {
             $deadline = (Get-Date).AddSeconds($WaitSeconds + 20)
             while ((Get-Date) -lt $deadline) {
@@ -3774,7 +3789,7 @@ function Stop-GdSServerFor {
 
     if ($Graceful) {
         $adapter = Get-GdSGameAdapterForEntry -Entry $resolved.Entry
-        $sentOk = & $adapter.StopGraceful $cfg $WaitSeconds $Message
+        $sentOk = & $adapter.StopGraceful $cfg $WaitSeconds (Get-GdST $Message)
         if ($sentOk) {
             $deadline = (Get-Date).AddSeconds($WaitSeconds + 20)
             while ((Get-Date) -lt $deadline) {
@@ -5060,7 +5075,7 @@ function Watch-PalDefenderCheats {
         if ([string]::IsNullOrWhiteSpace($line)) { continue }
         if ($line -match $script:CheatWatchPattern -and $line -notmatch $script:CheatWatchExcludePattern) {
             $clean = $line -replace '^\[\d{2}:\d{2}:\d{2}\]\[\w+\]\s*', ''
-            Send-GdSDiscordMessage -Kind Cheat -Message $clean
+            Send-GdSDiscordMessage -Kind Cheat -Message $clean -Raw
             $alertCount++
         }
     }
@@ -5494,7 +5509,7 @@ function Invoke-GdSAutoAnnounce {
     if ($index -lt 0 -or $index -ge $messages.Count) { $index = 0 }
 
     $message = $messages[$index]
-    Send-GdSIngameAnnounce -Message $message
+    Send-GdSIngameAnnounce -Message $message -Raw
 
     $nextIndex = ($index + 1) % $messages.Count
     [PSCustomObject]@{ NextIndex = $nextIndex } | ConvertTo-Json | Set-Content -LiteralPath $statePath -Encoding UTF8
@@ -10989,5 +11004,9 @@ function Invoke-GdSLocalizeXaml {
         }
     }
 }
+
+# Taches planifiees et Jobs importent le module sans passer par GdSJeux.ps1 : la langue choisie
+# (ui-settings.json) est donc chargee des l'import, pour les messages aux joueurs et Discord.
+try { Initialize-GdSLanguage | Out-Null } catch { $script:GdSLangTable = $null }
 
 Export-ModuleMember -Function * -Variable *

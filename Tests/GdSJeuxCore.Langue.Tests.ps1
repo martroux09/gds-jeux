@@ -71,9 +71,13 @@ Describe 'Langue de la fenetre' {
         Test-GdSUpdateProtectedPath -RelativePath 'ui-settings.json' | Should Be $true
     }
 
-    It 'chaque texte de lang\en.json existe dans GdSJeux.ps1 ou le module' {
+    It 'chaque texte de lang\en.json existe dans GdSJeux.ps1, le module ou une tache planifiee' {
         $script = [System.IO.File]::ReadAllText((Join-Path $repoRoot 'GdSJeux.ps1'), [System.Text.Encoding]::UTF8) +
             [System.IO.File]::ReadAllText((Join-Path $repoRoot 'Modules\GdSJeuxCore.psm1'), [System.Text.Encoding]::UTF8)
+        # Les taches planifiees (Invoke-*.ps1) envoient aussi des messages aux joueurs et sur Discord.
+        foreach ($f in (Get-ChildItem -LiteralPath $repoRoot -Filter 'Invoke-*.ps1' -File)) {
+            $script += [System.IO.File]::ReadAllText($f.FullName, [System.Text.Encoding]::UTF8)
+        }
         $json = [System.IO.File]::ReadAllText((Join-Path $repoRoot 'lang\en.json'), [System.Text.Encoding]::UTF8) | ConvertFrom-Json
         $orphans = @()
         foreach ($p in $json.PSObject.Properties) {
@@ -137,6 +141,17 @@ Describe 'Langue de la fenetre' {
         (Get-GdST "Ceci va DEFINITIVEMENT :`n`n- Arreter et desinstaller le service Windows et toutes les taches planifiees de 'A'").StartsWith('This will PERMANENTLY:') | Should Be $true
         Get-GdST "Tu n'as pas encore de serveur dans GDS Jeux.`n`nChoisis le jeu, donne un nom a ton serveur et un dossier ou l'installer." |
             Should Be "You don't have a server in GDS Jeux yet.`n`nPick the game, give your server a name and a folder to install it in."
+    }
+
+    It 'traduit les messages aux joueurs et sur Discord' {
+        Initialize-GdSLanguage -Root $root -Language 'en' | Out-Null
+        Get-GdST 'Le serveur va redemarrer dans 5 minutes.' | Should Be 'The server will restart in 5 minutes.'
+        Get-GdST "Le serveur va s'arreter immediatement." | Should Be 'The server will shut down now.'
+        Get-GdST "Le serveur est de retour en ligne ! L'API n'est pas fonctionnelle pour le moment : plugins et boutique indisponibles." |
+            Should Be 'The server is back online! The API is not working right now: plugins and shop unavailable.'
+        Get-GdST "Ark1 : erreur au redemarrage - demarrage echoue (Le serveur tourne deja.). Nouvel essai (2/3) dans 6 min (mise a jour puis redemarrage)." |
+            Should Be 'Ark1: restart error - start failed (The server is already running.). New try (2/3) in 6 min (update then restart).'
+        Get-GdST 'Redemarrage du serveur en cours...' | Should Be 'Server restart in progress...'
     }
 
     It 'en francais, les messages a trous restent identiques' {
