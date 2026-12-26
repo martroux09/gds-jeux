@@ -12,7 +12,7 @@ messages Discord.
 | Palworld | Utilisé tous les jours en production |
 | ARK: Survival Ascended | Utilisé tous les jours en production (cluster, AsaApi, plugins) |
 | Rust | Fonctionnel, utilisé en production (RCON WebSocket, Oxide/uMod) |
-| Conan Exiles | **Expérimental** |
+| Conan Exiles | Fonctionnel, utilisé en production |
 | Farming Simulator 25 | **Expérimental** |
 
 ## Ton installation t'appartient
