@@ -553,9 +553,9 @@ def player_op(name: str, op: str, body: dict = Body(...)):
     pid, reason = str(body.get("id", "")), str(body.get("reason", ""))
     _need_running(p)
     if op == "kick":
-        a.kick(p, pid, reason)
+        a.kick(p, pid, reason or i18n.t("Exclu par GDS Jeux"))
     elif op == "ban":
-        a.ban(p, pid, reason)
+        a.ban(p, pid, reason or i18n.t("Banni par GDS Jeux"))
     elif op == "unban":
         a.unban(p, pid)
     else:

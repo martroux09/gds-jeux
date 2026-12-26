@@ -78,7 +78,7 @@ const promptBox = (title, label, value = '', placeholder = '') =>
 
 function fmtBytes(n) {
   if (n == null) return '-';
-  const u = ['o', 'Ko', 'Mo', 'Go', 'To'];
+  const u = I18N.on ? ['B', 'KB', 'MB', 'GB', 'TB'] : ['o', 'Ko', 'Mo', 'Go', 'To'];
   let i = 0;
   while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; }
   return `${n.toFixed(i >= 2 ? 1 : 0)} ${u[i]}`;
@@ -89,7 +89,7 @@ function fmtDuration(sec) {
   if (sec == null || sec < 0) return '-';
   sec = Math.floor(sec);
   const d = Math.floor(sec / 86400), h = Math.floor((sec % 86400) / 3600), m = Math.floor((sec % 3600) / 60);
-  if (d) return `${d} j ${h} h`;
+  if (d) return `${d} ${I18N.on ? 'd' : 'j'} ${h} h`;
   if (h) return `${h} h ${m} min`;
   return `${m} min`;
 }
@@ -402,11 +402,11 @@ function renderDash(body) {
   }
   if (p.game === 'rust' && d.extra.oxide) {
     const o = d.extra.oxide;
-    notices.push(`<div class="notice info">Oxide (plugins) : ${o.installed ? `<b>installe</b>${o.version ? ' - ' + esc(o.version) : ''}` : 'non installe'} &middot; gestion dans l'onglet <a href="#" data-goto="mods">Mods</a>.</div>`);
+    notices.push(`<div class="notice info"><span>Oxide (plugins) :</span> ${o.installed ? `<b>installe</b><span data-notr>${o.version ? ' - ' + esc(o.version) : ''}</span>` : '<span>non installe</span>'} &middot; <span>gestion dans l'onglet</span> <a href="#" data-goto="mods">Mods</a>.</div>`);
   }
   if (g.proton) {
     notices.push(`<div class="notice"><b>${esc(g.name)} n'a pas de serveur Linux officiel</b> : la version Windows tourne ici grace a Proton, installe automatiquement avec le jeu. Le premier demarrage est long (5 a 15 minutes).
-      ${d.extra.api ? `<br>API et plugins : ${d.extra.api.installed ? `<b>installes</b>${d.extra.api.version ? ' - ' + esc(d.extra.api.version) : ''}${d.extra.api.enabled ? '' : ' (desactives)'}` : 'non installes'} &middot; onglet <a href="#" data-goto="mods">Mods et API</a>.` : ''}</div>`);
+      ${d.extra.api ? `<br><span>API et plugins :</span> ${d.extra.api.installed ? `<b>installes</b><span data-notr>${d.extra.api.version ? ' - ' + esc(d.extra.api.version) : ''}</span>${d.extra.api.enabled ? '' : ' <span>(desactives)</span>'}` : '<span>non installes</span>'} &middot; <span>onglet</span> <a href="#" data-goto="mods">Mods et API</a>.` : ''}</div>`);
   }
   const ports = ['Port', 'PublicPort', 'QueryPort', 'RCONPort', 'RESTAPIPort', 'WebPort'].filter((k) => f[k]).map((k) => `${k} ${f[k]}`).join(' &middot; ');
   const uc = d.update_check;
@@ -632,7 +632,7 @@ async function renderBackups(body) {
       <div class="row">
         <button class="btn primary" id="bkNew">Creer une sauvegarde</button>
         <button class="btn" id="bkVerify">Verifier l'integrite</button>
-        <span class="muted">${d.backups.length} sauvegarde(s) &middot; ${fmtBytes(d.total_size)} &middot; <span class="mono">${esc(d.dir)}</span></span>
+        <span class="muted"><span>${d.backups.length} sauvegarde(s)</span> &middot; ${fmtBytes(d.total_size)} &middot; <span class="mono">${esc(d.dir)}</span></span>
         <span class="spacer"></span>
         <span class="muted">Auto : ${ab.enabled ? `toutes les ${ab.interval_minutes} min, ${ab.keep} conservees` : 'desactivee'} (onglet Parametres)</span>
       </div>
@@ -911,10 +911,12 @@ async function renderArk(body) {
   const stackNow = (c) => game.match(new RegExp(`ItemClassString="${c}".*?MaxItemQuantity=(\\d+)`))?.[1];
   const settingNow = (x) => (x.f === 'Game' ? game : gus).match(new RegExp(`^\\s*${rx(x.k)}\\s*=(.*)$`, 'mi'))?.[1].trim();
   // le nom exact d'abord : « bois » doit donner Bois avant Bois fongique
-  const near = (x) => { const q = $('#skQ').value.trim().toLowerCase(); const n = (x.fr || x.n).toLowerCase(); return !q ? 0 : n === q ? 0 : n.startsWith(q) ? 1 : 2; };
+  // noms des objets ARK : francais si connu, sinon anglais ; en anglais, toujours le nom anglais du jeu
+  const arkName = (x) => (I18N.on ? x.n : (x.fr || x.n));
+  const near = (x) => { const q = $('#skQ').value.trim().toLowerCase(); const n = arkName(x).toLowerCase(); return !q ? 0 : n === q ? 0 : n.startsWith(q) ? 1 : 2; };
   const paintStacks = () => {
     const items = cat.stacks.filter((x) => hit($('#skQ').value, x.fr, x.n, x.c)).sort((x, y) => near(x) - near(y)).slice(0, 60);
-    $('#skList').innerHTML = items.map((x) => `<button class="pick-item ${sk === x.c ? 'sel' : ''}" data-c="${x.c}">${esc(x.fr || x.n)}<span class="muted">${stackNow(x.c) ? 'pile : ' + stackNow(x.c) : x.d ? 'defaut ' + esc(x.d) : ''}</span></button>`).join('') || '<p class="muted" style="padding:8px">Aucun resultat.</p>';
+    $('#skList').innerHTML = items.map((x) => `<button class="pick-item ${sk === x.c ? 'sel' : ''}" data-c="${x.c}">${esc(arkName(x))}<span class="muted">${stackNow(x.c) ? 'pile : ' + stackNow(x.c) : x.d ? 'defaut ' + esc(x.d) : ''}</span></button>`).join('') || '<p class="muted" style="padding:8px">Aucun resultat.</p>';
     $$('[data-c]', $('#skList')).forEach((b) => b.addEventListener('click', () => { sk = b.dataset.c; $('#skSel').textContent = sk; if (stackNow(sk)) $('#skVal').value = stackNow(sk); paintStacks(); }));
   };
   const paintSettings = () => {
@@ -925,7 +927,7 @@ async function renderArk(body) {
   const paintEngrams = () => {
     const off = new Set([...game.matchAll(/OverrideNamedEngramEntries=\(EngramClassName="(\w+)",EngramHidden=True/gi)].map((m) => m[1]));
     const items = cat.engrams.filter((x) => (!$('#enOff').checked || off.has(x.c)) && hit($('#enQ').value, x.fr, x.n, x.c)).slice(0, 150);
-    $('#enList').innerHTML = items.map((x) => `<button class="engram ${off.has(x.c) ? 'off' : ''}" data-c="${x.c}" title="${esc(x.n)}"><img loading="lazy" alt="" src="/static/${x.i ? 'ark/icons/' + x.i : 'assets/icon.svg'}">${esc(x.fr || x.n)}</button>`).join('') || '<p class="muted">Aucun resultat.</p>';
+    $('#enList').innerHTML = items.map((x) => `<button class="engram ${off.has(x.c) ? 'off' : ''}" data-c="${x.c}" title="${esc(I18N.on ? x.c : x.n)}"><img loading="lazy" alt="" src="/static/${x.i ? 'ark/icons/' + x.i : 'assets/icon.svg'}">${esc(arkName(x))}</button>`).join('') || '<p class="muted">Aucun resultat.</p>';
     $$('[data-c]', $('#enList')).forEach((b) => b.addEventListener('click', async () => {
       if (await send({ op: off.has(b.dataset.c) ? 'engram_show' : 'engram_hide', class: b.dataset.c })) paintEngrams();
     }));
