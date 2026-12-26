@@ -3952,7 +3952,7 @@ function Initialize-GdSArkConfigAssistants {
         $s = $ArkStackItemList.SelectedItem
         if ($s) {
             $defaultText = if ($s.DefaultStack) { " Stack officiel: $($s.DefaultStack)." } else { '' }
-            $ArkStackStatusText.Text = "$($s.NameFr) - $($s.ClassString).$defaultText"
+            $ArkStackStatusText.Text = "$($s.NameFr) - $($s.ClassString).$(Get-GdST $defaultText)"
         }
     })
 
@@ -3992,8 +3992,8 @@ function Initialize-GdSArkConfigAssistants {
             $targetText = if ($setting.File -eq 'Game') { $ArkGameIniText.Text } else { $ArkGameUserSettingsText.Text }
             $currentValue = Get-GdSArkIniSettingTextValue -Text $targetText -Section ([string]$setting.Section) -Key ([string]$setting.Key)
             $ArkSettingValueText.Text = if ($null -ne $currentValue) { [string]$currentValue } else { [string]$setting.Default }
-            $state = if ($setting.IsPresent) { 'deja present; la valeur actuelle est chargee' } else { 'absent; pret a ajouter' }
-            $compat = if ($setting.Compatibility -eq 'Confirmed') { 'ASA confirme' } else { 'compatibilite ASA non confirmee' }
+            $state = Get-GdST $(if ($setting.IsPresent) { 'deja present; la valeur actuelle est chargee' } else { 'absent; pret a ajouter' })
+            $compat = Get-GdST $(if ($setting.Compatibility -eq 'Confirmed') { 'ASA confirme' } else { 'compatibilite ASA non confirmee' })
             $ArkSettingStatusText.Text = "$($setting.Key) [$($setting.FileLabel) / $($setting.Section)] - $state - $compat. $($setting.DescFr)"
         }
     })

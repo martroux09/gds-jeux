@@ -6716,14 +6716,41 @@ function Get-GdSArkStackableItemCatalog {
     )
     $catalog = New-Object System.Collections.Generic.List[object]
     $seen = @{}
+    # En anglais : nom officiel du jeu (assets\ark-stackable-items.csv, sinon cette petite liste).
+    # La classe (ce que GDS ecrit dans Game.ini) ne change jamais.
+    $english = Test-GdSUiTranslated
+    $nameEn = @{}
+    if ($english) {
+        $nameEn = @{
+            PrimalItemConsumable_Honey_C = 'Giant Bee Honey'
+            PrimalItemConsumable_NamelessVenom_C = 'Nameless Venom'
+            PrimalItemConsumable_RawPrimeMeat_C = 'Raw Prime Meat'
+            PrimalItemConsumable_RawMutton_C = 'Raw Mutton'
+            PrimalItemConsumable_RawPrimeMeat_Fish_C = 'Raw Prime Fish Meat'
+            PrimalItemConsumable_Berry_Cianberry_C = 'Cianberry'
+            PrimalItemConsumable_Berry_Magenberry_C = 'Magenberry'
+            PrimalItemConsumable_Berry_Verdberry_C = 'Verdberry'
+            PrimalItemStructure_Turret_C = 'Auto Turret'
+            PrimalItemStructure_HeavyTurret_C = 'Heavy Auto Turret'
+            PrimalItemStructure_TurretTek_C = 'Tek Turret'
+        }
+        $csvPath = Join-Path $PSScriptRoot '..\assets\ark-stackable-items.csv'
+        if (Test-Path -LiteralPath $csvPath) {
+            foreach ($row in @(Import-Csv -LiteralPath $csvPath)) {
+                if ($row.ClassString -and $row.Name -and -not $nameEn.ContainsKey([string]$row.ClassString)) { $nameEn[[string]$row.ClassString] = [string]$row.Name }
+            }
+        }
+    }
     foreach ($item in $items) {
+        $shown = if ($english -and $nameEn.ContainsKey([string]$item.ClassString)) { $nameEn[[string]$item.ClassString] } else { $item.NameFr }
+        $cat = Get-GdST $item.Category
         $catalog.Add([PSCustomObject]@{
             ClassString = $item.ClassString
-            NameFr      = $item.NameFr
-            Category    = $item.Category
+            NameFr      = $shown
+            Category    = $cat
             DefaultStack = $null
-            Display     = "$($item.NameFr) - $($item.ClassString)"
-            SearchText  = "$($item.NameFr) $($item.Category) $($item.ClassString)"
+            Display     = "$shown - $($item.ClassString)"
+            SearchText  = "$shown $($item.NameFr) $cat $($item.ClassString)"
         })
         $seen[[string]$item.ClassString] = $true
     }
@@ -6738,7 +6765,7 @@ function Get-GdSArkStackableItemCatalog {
             $classString = [string]$item.ClassString
             if ($classString -notmatch '^PrimalItem[A-Za-z0-9_]+_C$' -or $seen.ContainsKey($classString)) { continue }
             $name = [string]$item.Name
-            $nameFr = if ($nameFrOverrides.ContainsKey($classString)) { $nameFrOverrides[$classString] } else { $name }
+            $nameFr = if (-not $english -and $nameFrOverrides.ContainsKey($classString)) { $nameFrOverrides[$classString] } else { $name }
             $category = [string]$item.Category
             $catalog.Add([PSCustomObject]@{
                 ClassString = $classString
@@ -6766,6 +6793,7 @@ function Get-GdSArkEngramCatalog {
 
     $assetRoot = [IO.Path]::GetFullPath((Split-Path -Parent $catalogPath))
     $fallbackIcon = Join-Path $assetRoot 'icon-ark.png'
+    $english = Test-GdSUiTranslated
     @(Import-Csv -LiteralPath $catalogPath | ForEach-Object {
         $classString = [string]$_.EngramClass
         if ($classString -match '^EngramEntry_[A-Za-z0-9_]+_C$') {
@@ -6778,10 +6806,11 @@ function Get-GdSArkEngramCatalog {
                 if (Test-Path -LiteralPath $candidateIcon) { $iconPath = $candidateIcon }
             }
             if (-not $iconPath -and (Test-Path -LiteralPath $fallbackIcon)) { $iconPath = $fallbackIcon }
-            $friendlyName = if ($nameFr) { $nameFr } else { $name }
+            # En anglais : le nom officiel du jeu (colonne Name), sans le nom francais.
+            $friendlyName = if ($nameFr -and -not $english) { $nameFr } else { $name }
             $subtitleParts = New-Object System.Collections.Generic.List[string]
-            if ($nameFr -and $nameFr -ne $name) { $subtitleParts.Add($name) }
-            if ($level -match '^\d+$') { $subtitleParts.Add("Niveau $level") }
+            if ($nameFr -and $nameFr -ne $name -and -not $english) { $subtitleParts.Add($name) }
+            if ($level -match '^\d+$') { $subtitleParts.Add((Get-GdST "Niveau $level")) }
             [PSCustomObject]@{
                 EngramClass   = $classString
                 Name          = $name
@@ -6791,8 +6820,10 @@ function Get-GdSArkEngramCatalog {
                 IconPath      = $iconPath
                 IconUri       = if ($iconPath) { [Uri]$iconPath } else { $null }
                 Subtitle      = ($subtitleParts -join ' - ')
-                SearchText    = "$friendlyName $name $classString"
-                Display       = if ($level -match '^\d+$') {
+                SearchText    = "$friendlyName $name $nameFr $classString"
+                Display       = if ($english) {
+                    if ($level -match '^\d+$') { "$name (level $level) - $classString" } else { "$name - $classString" }
+                } elseif ($level -match '^\d+$') {
                     "$friendlyName (niveau $level) - $name - $classString"
                 } else {
                     "$friendlyName - $name - $classString"
@@ -6804,29 +6835,29 @@ function Get-GdSArkEngramCatalog {
 
 function Get-GdSArkStatMultiplierGroups {
     @(
-        [PSCustomObject]@{ Prefix='PerLevelStatsMultiplier_Player'; Label='Joueur - gain par niveau'; Display='Joueur - gain par niveau (PerLevelStatsMultiplier_Player)' }
-        [PSCustomObject]@{ Prefix='PlayerBaseStatMultipliers'; Label='Joueur - stat de base'; Display='Joueur - stat de base (PlayerBaseStatMultipliers)' }
-        [PSCustomObject]@{ Prefix='PerLevelStatsMultiplier_DinoWild'; Label='Dino sauvage - gain par niveau'; Display='Dino sauvage - gain par niveau (PerLevelStatsMultiplier_DinoWild)' }
-        [PSCustomObject]@{ Prefix='PerLevelStatsMultiplier_DinoTamed'; Label='Dino apprivoise - gain par niveau'; Display='Dino apprivoise - gain par niveau (PerLevelStatsMultiplier_DinoTamed)' }
-        [PSCustomObject]@{ Prefix='PerLevelStatsMultiplier_DinoTamed_Add'; Label='Dino apprivoise - bonus additionnel'; Display='Dino apprivoise - bonus additionnel (PerLevelStatsMultiplier_DinoTamed_Add)' }
-        [PSCustomObject]@{ Prefix='PerLevelStatsMultiplier_DinoTamed_Affinity'; Label='Dino apprivoise - bonus affinite/imprint'; Display='Dino apprivoise - bonus affinite/imprint (PerLevelStatsMultiplier_DinoTamed_Affinity)' }
+        [PSCustomObject]@{ Prefix='PerLevelStatsMultiplier_Player'; Label=(Get-GdST 'Joueur - gain par niveau'); Display="$(Get-GdST 'Joueur - gain par niveau') (PerLevelStatsMultiplier_Player)" }
+        [PSCustomObject]@{ Prefix='PlayerBaseStatMultipliers'; Label=(Get-GdST 'Joueur - stat de base'); Display="$(Get-GdST 'Joueur - stat de base') (PlayerBaseStatMultipliers)" }
+        [PSCustomObject]@{ Prefix='PerLevelStatsMultiplier_DinoWild'; Label=(Get-GdST 'Dino sauvage - gain par niveau'); Display="$(Get-GdST 'Dino sauvage - gain par niveau') (PerLevelStatsMultiplier_DinoWild)" }
+        [PSCustomObject]@{ Prefix='PerLevelStatsMultiplier_DinoTamed'; Label=(Get-GdST 'Dino apprivoise - gain par niveau'); Display="$(Get-GdST 'Dino apprivoise - gain par niveau') (PerLevelStatsMultiplier_DinoTamed)" }
+        [PSCustomObject]@{ Prefix='PerLevelStatsMultiplier_DinoTamed_Add'; Label=(Get-GdST 'Dino apprivoise - bonus additionnel'); Display="$(Get-GdST 'Dino apprivoise - bonus additionnel') (PerLevelStatsMultiplier_DinoTamed_Add)" }
+        [PSCustomObject]@{ Prefix='PerLevelStatsMultiplier_DinoTamed_Affinity'; Label=(Get-GdST 'Dino apprivoise - bonus affinite/imprint'); Display="$(Get-GdST 'Dino apprivoise - bonus affinite/imprint') (PerLevelStatsMultiplier_DinoTamed_Affinity)" }
     )
 }
 
 function Get-GdSArkStatIndexCatalog {
     @(
-        [PSCustomObject]@{ Index=0; LabelFr='Vie'; Display='[0] Vie'; Description='Health / points de vie.' }
-        [PSCustomObject]@{ Index=1; LabelFr='Endurance'; Display='[1] Endurance'; Description='Stamina.' }
-        [PSCustomObject]@{ Index=2; LabelFr='Torpeur'; Display='[2] Torpeur'; Description='Torpidity / inconscience.' }
-        [PSCustomObject]@{ Index=3; LabelFr='Oxygene'; Display='[3] Oxygene'; Description='Oxygen.' }
-        [PSCustomObject]@{ Index=4; LabelFr='Nourriture'; Display='[4] Nourriture'; Description='Food.' }
-        [PSCustomObject]@{ Index=5; LabelFr='Eau'; Display='[5] Eau'; Description='Water.' }
-        [PSCustomObject]@{ Index=6; LabelFr='Temperature'; Display='[6] Temperature'; Description='Temperature interne.' }
-        [PSCustomObject]@{ Index=7; LabelFr='Poids'; Display='[7] Poids'; Description='Weight / capacite de transport.' }
-        [PSCustomObject]@{ Index=8; LabelFr='Degats melee'; Display='[8] Degats melee'; Description='Melee damage.' }
-        [PSCustomObject]@{ Index=9; LabelFr='Vitesse'; Display='[9] Vitesse'; Description='Movement speed.' }
-        [PSCustomObject]@{ Index=10; LabelFr='Resistance'; Display='[10] Resistance'; Description='Temperature fortitude / resistance.' }
-        [PSCustomObject]@{ Index=11; LabelFr='Craft'; Display='[11] Craft'; Description='Crafting speed pour le joueur; bonus special selon creature.' }
+        [PSCustomObject]@{ Index=0; LabelFr=(Get-GdST 'Vie'); Display="[0] $(Get-GdST 'Vie')"; Description=(Get-GdST 'Health / points de vie.') }
+        [PSCustomObject]@{ Index=1; LabelFr=(Get-GdST 'Endurance'); Display="[1] $(Get-GdST 'Endurance')"; Description=(Get-GdST 'Stamina.') }
+        [PSCustomObject]@{ Index=2; LabelFr=(Get-GdST 'Torpeur'); Display="[2] $(Get-GdST 'Torpeur')"; Description=(Get-GdST 'Torpidity / inconscience.') }
+        [PSCustomObject]@{ Index=3; LabelFr=(Get-GdST 'Oxygene'); Display="[3] $(Get-GdST 'Oxygene')"; Description=(Get-GdST 'Oxygen.') }
+        [PSCustomObject]@{ Index=4; LabelFr=(Get-GdST 'Nourriture'); Display="[4] $(Get-GdST 'Nourriture')"; Description=(Get-GdST 'Food.') }
+        [PSCustomObject]@{ Index=5; LabelFr=(Get-GdST 'Eau'); Display="[5] $(Get-GdST 'Eau')"; Description=(Get-GdST 'Water.') }
+        [PSCustomObject]@{ Index=6; LabelFr=(Get-GdST 'Temperature'); Display="[6] $(Get-GdST 'Temperature')"; Description=(Get-GdST 'Temperature interne.') }
+        [PSCustomObject]@{ Index=7; LabelFr=(Get-GdST 'Poids'); Display="[7] $(Get-GdST 'Poids')"; Description=(Get-GdST 'Weight / capacite de transport.') }
+        [PSCustomObject]@{ Index=8; LabelFr=(Get-GdST 'Degats melee'); Display="[8] $(Get-GdST 'Degats melee')"; Description=(Get-GdST 'Melee damage.') }
+        [PSCustomObject]@{ Index=9; LabelFr=(Get-GdST 'Vitesse'); Display="[9] $(Get-GdST 'Vitesse')"; Description=(Get-GdST 'Movement speed.') }
+        [PSCustomObject]@{ Index=10; LabelFr=(Get-GdST 'Resistance'); Display="[10] $(Get-GdST 'Resistance')"; Description=(Get-GdST 'Temperature fortitude / resistance.') }
+        [PSCustomObject]@{ Index=11; LabelFr=(Get-GdST 'Craft'); Display="[11] $(Get-GdST 'Craft')"; Description=(Get-GdST 'Crafting speed pour le joueur; bonus special selon creature.') }
     )
 }
 
@@ -7155,15 +7186,18 @@ function Get-GdSArkConfigSettingCatalog {
     }
 
     # Les descriptions francaises verifiees gardent priorite sur le texte anglais de la source.
+    $english = Test-GdSUiTranslated
     foreach ($d in $defs) {
         $target = "$($d.File)`n$($d.Section)`n$($d.Key)"
         $existing = $byTarget[$target]
+        # En anglais, la description anglaise de la source (CSV) est gardee telle quelle.
+        if ($english -and $existing -and $existing.DescFr) { continue }
         $byTarget[$target] = [PSCustomObject]@{
             Key           = $d.Key
             File          = $d.File
             Section       = $d.Section
             Default       = $d.Default
-            DescFr        = $d.DescFr
+            DescFr        = (Get-GdST $d.DescFr)
             ValueType     = if ($existing) { [string]$existing.ValueType } else { '' }
             Compatibility = if ($existing) { [string]$existing.Compatibility } else { 'Confirmed' }
             Source        = if ($existing) { [string]$existing.Source } else { 'Catalogue GdSJeux' }
@@ -7172,7 +7206,7 @@ function Get-GdSArkConfigSettingCatalog {
 
     @($byTarget.Values | ForEach-Object {
         $fileLabel = if ($_.File -eq 'Game') { 'Game.ini' } else { 'GameUserSettings.ini' }
-        $defaultLabel = if ([string]::IsNullOrWhiteSpace([string]$_.Default)) { '<valeur requise>' } else { [string]$_.Default }
+        $defaultLabel = if ([string]::IsNullOrWhiteSpace([string]$_.Default)) { (Get-GdST '<valeur requise>') } else { [string]$_.Default }
         $compatLabel = if ($_.Compatibility -eq 'Confirmed') { 'ASA' } else { 'ASA ?' }
         [PSCustomObject]@{
             Key           = $_.Key
@@ -10945,6 +10979,12 @@ function Initialize-GdSLanguage {
         Write-Verbose "lang\$Language.json illisible : francais ($($_.Exception.Message))"
         return 'fr'
     }
+}
+
+function Test-GdSUiTranslated {
+    <# Vrai quand une autre langue que le francais est chargee (Parametres > Langue). Sert aux
+       catalogues ARK qui ont deja leur propre nom anglais officiel (assets\*.csv). #>
+    $null -ne $script:GdSLangTable
 }
 
 function Get-GdST {

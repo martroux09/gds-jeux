@@ -154,6 +154,18 @@ Describe 'Langue de la fenetre' {
         Get-GdST 'Redemarrage du serveur en cours...' | Should Be 'Server restart in progress...'
     }
 
+    It 'les listes ARK montrent les noms anglais officiels en anglais, sans changer les classes' {
+        Initialize-GdSLanguage -Root $root -Language 'en' | Out-Null
+        $ingot = @(Get-GdSArkStackableItemCatalog | Where-Object { $_.ClassString -eq 'PrimalItemResource_MetalIngot_C' })[0]
+        $ingot.NameFr | Should Be 'Metal Ingot'
+        $ingot.Category | Should Be 'Resource'
+        @(Get-GdSArkStatIndexCatalog)[0].LabelFr | Should Be 'Health'
+        Initialize-GdSLanguage -Root $root -Language 'fr' | Out-Null
+        $ingotFr = @(Get-GdSArkStackableItemCatalog | Where-Object { $_.ClassString -eq 'PrimalItemResource_MetalIngot_C' })[0]
+        $ingotFr.NameFr | Should Be 'Lingot de metal'
+        $ingotFr.Category | Should Be 'Ressource'
+    }
+
     It 'en francais, les messages a trous restent identiques' {
         Initialize-GdSLanguage -Root $root -Language 'fr' | Out-Null
         Get-GdST "Le serveur 'Ark1' est de retour en ligne." | Should Be "Le serveur 'Ark1' est de retour en ligne."
