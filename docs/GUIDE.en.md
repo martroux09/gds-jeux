@@ -2,8 +2,8 @@
 
 *[Version française](GUIDE.md)*
 
-GDS Jeux helps you install and manage your own game servers on a Windows computer. This guide
-takes you from zero to your first server that your friends can join.
+GDS Jeux helps you install and manage your own game servers on a Windows computer (or Ubuntu:
+see section 15). This guide takes you from zero to your first server that your friends can join.
 
 The GDS Jeux window is in French. In this guide, each button is written the way it appears on
 screen, with its English meaning next to it.
@@ -335,6 +335,73 @@ Run GDS Jeux as administrator, then turn automatic backups back on in **Parametr
 **Need help? Join the Discord server**
 Click **Nous joindre** (Contact us) at the top of the window, or open this link:
 [Join the GDS Jeux Discord server](https://discord.gg/XmEFgNcSGw)
+
+## 15. Linux version (Ubuntu)
+
+GDS Jeux also exists for Ubuntu (24.04 recommended). On Linux it's a web page: GDS Jeux runs on the
+Ubuntu machine, and you open it in your browser from any computer in your home.
+
+| Game | On Linux |
+|---|---|
+| Palworld | Native Linux server |
+| Rust | Native Linux server |
+| ARK Ascended, Conan Exiles, Farming Simulator 25 | **Experimental, untested** (under Proton or Wine) |
+
+**Install**
+
+1. Download `GdSJeux-Linux-x.y.z.tar.gz` from the repository's **Releases** section.
+2. In a terminal, with your normal account (not root):
+
+   ```bash
+   tar -xzf GdSJeux-Linux-*.tar.gz -C ~
+   cd ~/gds-jeux-linux
+   ./install.sh
+   ```
+
+3. The script installs what it needs (it asks for your Ubuntu password for `sudo`), then asks you
+   to choose the **panel password**.
+4. At the end it shows the address to open, for example `http://192.168.1.30:8001`. Open it in your
+   browser and sign in with the panel password.
+
+GDS Jeux starts by itself with the machine. Each game server runs on its own: restarting or
+updating the panel never stops a game in progress.
+
+**Your first server**
+
+1. Click **Creer un profil** (Create a profile), choose **Palworld** or **Rust** and give it a name.
+2. In its **Tableau de bord** (Dashboard), click **Installer** (Install; a few minutes, about 3 GB
+   for Palworld), then **Demarrer** (Start).
+3. The dot turns green when the server is ready.
+
+**Access for your friends**
+
+- On your router, forward only the game's **UDP** ports to the Ubuntu machine: Palworld 8211,
+  Rust 28015 and 28016 (default values), as in section 8.
+- The panel only answers your local network and VPNs (Tailscale included). A connection coming
+  from the Internet is refused, even with the right password. **Never** open port 8001 on your
+  router.
+
+**Update**
+
+In the page, **Reglages** (Settings), **Mettre a jour GDS Jeux** (Update GDS Jeux) button, or in the
+terminal: `./gds.sh maj`. Your profiles, your password and your backups (`data/` folder) are never
+touched, and the previous version is kept in `data/update-backups/`.
+
+**Useful commands** (in `~/gds-jeux-linux`)
+
+- `./gds.sh statut`: status of the panel and running servers.
+- `./gds.sh journal`: live panel log.
+- `./gds.sh motdepasse`: change the panel password.
+- `./gds.sh redemarrer`: restart the panel (game servers keep running).
+
+**If it doesn't work**
+
+- **The page doesn't open**: check that you're using the address shown at the end of the install,
+  and that `./gds.sh statut` says "active".
+- **« Acces refuse : GDS Jeux accepte seulement les connexions du reseau local ou d'un VPN »**
+  (access refused, local network or VPN only): you're connecting from the Internet. Connect from
+  home or through your VPN.
+- **Port 8001 is already in use**: run the install again with `./install.sh --port 8002`.
 
 ## Uninstall
 

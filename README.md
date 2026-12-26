@@ -33,6 +33,9 @@ pour savoir si une nouvelle version existe. Il te demande toujours avant de l'in
 5. Au premier démarrage, GDS Jeux crée tes réglages, te propose de télécharger SteamCMD, puis
    te demande de créer ton premier serveur. Il démarre vide : aucun serveur n'est créé à ta place.
 
+**Linux (Ubuntu)** : télécharge `GdSJeux-Linux-x.y.z.tar.gz`, puis suis la section 15 du guide
+(installation en une commande, panneau web dans ton navigateur).
+
 Le guide complet, étape par étape, est dans [docs/GUIDE.md](docs/GUIDE.md).
 English guide: [docs/GUIDE.en.md](docs/GUIDE.en.md).
 
