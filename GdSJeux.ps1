@@ -2228,12 +2228,12 @@ function Show-GdSServerPickerDialog {
     $btnCancel = $dlg.FindName('BtnPickerCancel')
     $btnConfirm = $dlg.FindName('BtnPickerConfirm')
 
-    $introTextCtrl.Text = $IntroText
-    $btnConfirm.Content = $ConfirmLabel
+    $introTextCtrl.Text = (Get-GdST $IntroText)
+    $btnConfirm.Content = (Get-GdST $ConfirmLabel)
 
     foreach ($n in $Names) {
         $cb = New-Object System.Windows.Controls.CheckBox
-        $cb.Content = if ($Labels -and $Labels.ContainsKey($n)) { [string]$Labels[$n] } else { $n }
+        $cb.Content = if ($Labels -and $Labels.ContainsKey($n)) { [string](Get-GdST ([string]$Labels[$n])) } else { $n }
         $cb.Tag = $n
         $cb.IsChecked = $true
         $cb.Foreground = '#eef2ee'
@@ -2386,6 +2386,7 @@ function Show-GdSTrayBalloon {
         [int]$TimeoutMs = 5000
     )
     if ($script:TrayIcon) {
+        try { $Title = Get-GdST $Title; $Text = Get-GdST $Text } catch { }
         $script:TrayIcon.BalloonTipTitle = $Title
         $script:TrayIcon.BalloonTipText = $Text
         $script:TrayIcon.BalloonTipIcon = [System.Windows.Forms.ToolTipIcon]::Info
@@ -2457,11 +2458,11 @@ function Show-GdSCloseChoiceDialog {
     [void]$panel.Children.Add($title)
 
     $busy = @()
-    if ($script:BulkStartJob -or $script:BulkUpdateJob) { $busy += 'une action groupee (demarrage/mise a jour)' }
-    if ($script:SingleStopJob) { $busy += 'un arret/redemarrage' }
+    if ($script:BulkStartJob -or $script:BulkUpdateJob) { $busy += (Get-GdST 'une action groupee (demarrage/mise a jour)') }
+    if ($script:SingleStopJob) { $busy += (Get-GdST 'un arret/redemarrage') }
     if ($busy.Count -gt 0) {
         $warn = New-Object System.Windows.Controls.TextBlock
-        $warn.Text = "Attention : $($busy -join ' et ') est en cours dans GDS Jeux. Fermer l'application l'interrompra."
+        $warn.Text = (Get-GdST "Attention : $($busy -join (Get-GdST ' et ')) est en cours dans GDS Jeux. Fermer l'application l'interrompra.")
         $warn.TextWrapping = 'Wrap'
         $warn.Foreground = $bc.ConvertFromString('#f0ad4e')
         $warn.Margin = '0,0,0,12'
@@ -2483,9 +2484,9 @@ function Show-GdSCloseChoiceDialog {
         $btn.Foreground = $bc.ConvertFromString('#eef2ee')
         $content = New-Object System.Windows.Controls.StackPanel
         $t1 = New-Object System.Windows.Controls.TextBlock
-        $t1.Text = $Text; $t1.FontWeight = 'Bold'; $t1.FontSize = 14
+        $t1.Text = (Get-GdST $Text); $t1.FontWeight = 'Bold'; $t1.FontSize = 14
         $t2 = New-Object System.Windows.Controls.TextBlock
-        $t2.Text = $Detail; $t2.TextWrapping = 'Wrap'; $t2.Opacity = 0.85
+        $t2.Text = (Get-GdST $Detail); $t2.TextWrapping = 'Wrap'; $t2.Opacity = 0.85
         [void]$content.Children.Add($t1); [void]$content.Children.Add($t2)
         $btn.Content = $content
         $btn.Tag = $Choice
@@ -2518,10 +2519,10 @@ function Initialize-GdSTrayIcon {
     }
 
     $menu = New-Object System.Windows.Forms.ContextMenuStrip
-    $openItem = $menu.Items.Add('Ouvrir GDS Jeux')
-    $disconnectItem = $menu.Items.Add('Tout deconnecter les serveurs')
+    $openItem = $menu.Items.Add((Get-GdST 'Ouvrir GDS Jeux'))
+    $disconnectItem = $menu.Items.Add((Get-GdST 'Tout deconnecter les serveurs'))
     [void]$menu.Items.Add('-')
-    $exitItem = $menu.Items.Add('Quitter le panneau')
+    $exitItem = $menu.Items.Add((Get-GdST 'Quitter le panneau'))
 
     $openItem.Add_Click({ $window.Dispatcher.Invoke([action]{ Restore-GdSMainWindow }) })
     $disconnectItem.Add_Click({ $window.Dispatcher.Invoke([action]{ Start-GdSDisconnectAllJob }) })
@@ -2572,7 +2573,7 @@ function Refresh-Dashboard {
         } elseif ($info -and $info.InstalledBuild -and -not $info.LatestBuild) {
             $verStatus = "statut : build $($info.InstalledBuild) (dernier build Steam pas encore verifie)"
         }
-        $ActiveServerGameText.Text = "(ARK: Survival Ascended - $versionText / $verStatus)"
+        $ActiveServerGameText.Text = (Get-GdST "(ARK: Survival Ascended - $versionText / $verStatus)")
         $ActiveServerGameText.Foreground = $statusColor
     } else {
         $ActiveServerGameText.Text = "($activeGameName)"
@@ -2669,7 +2670,7 @@ function Refresh-LogViewer {
         } else {
             " Demarre le serveur."
         }
-        $LogViewer.Text = "(Aucun journal disponible pour le moment.$hint)`n$logPath"
+        $LogViewer.Text = (Get-GdST "(Aucun journal disponible pour le moment.$hint)`n$logPath")
         return
     }
     try {
@@ -2680,7 +2681,7 @@ function Refresh-LogViewer {
         $LogViewer.Text = ($lines -join "`r`n")
         $LogViewer.ScrollToEnd()
     } catch {
-        $LogViewer.Text = "Impossible de lire le journal: $($_.Exception.Message)"
+        $LogViewer.Text = (Get-GdST "Impossible de lire le journal: $($_.Exception.Message)")
     }
 }
 
@@ -2704,7 +2705,7 @@ function Refresh-ChatUI {
     try {
         $messages = @(Get-GdSChatMessages -TailLines $TailLines)
     } catch {
-        $ChatViewer.Text = "Impossible de lire le chat: $($_.Exception.Message)"
+        $ChatViewer.Text = (Get-GdST "Impossible de lire le chat: $($_.Exception.Message)")
         return
     }
     if ($messages.Count -eq 0) {
@@ -2817,7 +2818,7 @@ function Update-PendingActionUI {
     # Nom du serveur affiche explicitement : l'action reste liee au serveur ou elle a ete
     # programmee (voir Start-PalPendingAction/Step-PalPendingAction), qui peut differer du
     # serveur actuellement affiche si l'utilisateur a change d'onglet entre-temps.
-    $PendingActionText.Text = "$noun de '$($script:PendingAction.ServerName)' programme dans {0:00}:{1:00}..." -f $mm, $ss
+    $PendingActionText.Text = Get-GdST ("$noun de '$($script:PendingAction.ServerName)' programme dans {0:00}:{1:00}..." -f $mm, $ss)
     $BtnCancelPendingAction.IsEnabled = $true
 }
 
@@ -2911,7 +2912,7 @@ function Show-SingleStopProgress {
     if (-not $script:SingleStopJob -or -not $info) { return }
     $elapsed = [int]((Get-Date) - $info.StartedAt).TotalSeconds
     $what = if ($info.Action -eq 'Restart') { 'redemarrage' } else { 'arret' }
-    $PendingActionText.Text = "$($info.Noun) de '$($info.ServerName)' en cours : $elapsed s ecoulees (sauvegarde du monde puis $what - souvent 15 a 60 s). GdS reste utilisable."
+    $PendingActionText.Text = (Get-GdST "$($info.Noun) de '$($info.ServerName)' en cours : $elapsed s ecoulees (sauvegarde du monde puis $what - souvent 15 a 60 s). GdS reste utilisable.")
     $PendingActionProgress.IsIndeterminate = $true
     $PendingActionProgress.Visibility = 'Visible'
     $BtnCancelPendingAction.IsEnabled = $false
@@ -3037,7 +3038,7 @@ function Step-BulkPendingStops {
         $verb = if ($restartNames.Count -gt 0) { 'Redemarrage' } else { 'Arret' }
         $script:BulkStartedAt = Get-Date
         Set-BulkProgress -Visible $true
-        $BulkActionsStatusText.Text = "$verb groupe : arret de $($sameGame.Count) serveur(s) en cours..."
+        $BulkActionsStatusText.Text = (Get-GdST "$verb groupe : arret de $($sameGame.Count) serveur(s) en cours...")
         Set-GlobalStatus "$verb groupe ($game) en arriere-plan : arret de $($sameGame.Count) serveur(s)."
     } 'Action programmee groupe'
     if ($script:BulkPendingStops.Count -gt 0) { Update-BulkPendingStopsUI }
@@ -3148,7 +3149,7 @@ $BtnBulkStart.Add_Click({
         } -ArgumentList $modulePath, $game, $selected
         $script:BulkStartedAt = Get-Date
         Set-BulkProgress -Visible $true
-        $BulkActionsStatusText.Text = "Demarrage de $($selected.Count) serveur(s) en cours..."
+        $BulkActionsStatusText.Text = (Get-GdST "Demarrage de $($selected.Count) serveur(s) en cours...")
         Set-GlobalStatus "Demarrage groupe ($game) lance en arriere-plan (5 serveurs, puis les autres des que les 5 premiers repondent, 5 min max)."
     } 'Demarrage groupe'
 })
@@ -3349,7 +3350,7 @@ function Refresh-BackupsUI {
     if (-not $cfg.BackupDir) {
         $BackupsSummaryText.Text = (Get-GdST "Aucun dossier de sauvegardes configure pour ce profil - renseigne-le dans l'onglet Parametres (champ 'Dossier de sauvegardes') pour voir les sauvegardes existantes.")
     } elseif (-not (Test-Path -LiteralPath $cfg.BackupDir)) {
-        $BackupsSummaryText.Text = "Dossier de sauvegardes introuvable: $($cfg.BackupDir) - verifie qu'il existe et que le lecteur est accessible."
+        $BackupsSummaryText.Text = (Get-GdST "Dossier de sauvegardes introuvable: $($cfg.BackupDir) - verifie qu'il existe et que le lecteur est accessible.")
     } else {
         $BackupsSummaryText.Text = "$($backups.Count) sauvegarde(s) - $totalMB Mo au total$freeText"
     }
@@ -3790,11 +3791,11 @@ function Update-GdSArkStackFilter {
     if ($missing.Count -eq 0) {
         $ArkStackStatusText.Text = (Get-GdST "Tous les stacks du catalogue sont deja presents dans le Game.ini charge.")
     } elseif ($q.Length -eq 0 -and $missing.Count -gt $items.Count) {
-        $ArkStackStatusText.Text = "$($missing.Count) stacks absents; les 60 premiers sont affiches. Tape pour filtrer (ex: sel/salt)."
+        $ArkStackStatusText.Text = (Get-GdST "$($missing.Count) stacks absents; les 60 premiers sont affiches. Tape pour filtrer (ex: sel/salt).")
     } elseif ($items.Count -eq 0) {
-        $ArkStackStatusText.Text = "Aucun stack absent trouve pour '$($ArkStackSearchText.Text)'. Tu peux coller une classe PrimalItem..._C manuellement."
+        $ArkStackStatusText.Text = (Get-GdST "Aucun stack absent trouve pour '$($ArkStackSearchText.Text)'. Tu peux coller une classe PrimalItem..._C manuellement.")
     } else {
-        $ArkStackStatusText.Text = "$($items.Count) stack(s) absent(s) affiche(s) sur $($missing.Count)."
+        $ArkStackStatusText.Text = (Get-GdST "$($items.Count) stack(s) absent(s) affiche(s) sur $($missing.Count).")
     }
 }
 
@@ -3848,10 +3849,10 @@ function Update-GdSArkSettingFilter {
     $ArkSettingList.SelectedItem = $selected
 
     if ($items.Count -eq 0) {
-        $ArkSettingStatusText.Text = "Aucun reglage documente trouve pour '$($ArkSettingSearchText.Text)'."
+        $ArkSettingStatusText.Text = (Get-GdST "Aucun reglage documente trouve pour '$($ArkSettingSearchText.Text)'.")
     } else {
         $presentCount = @($allItems | Where-Object IsPresent).Count
-        $ArkSettingStatusText.Text = "$($items.Count) resultat(s) sur $($allItems.Count) reglages documentes; $presentCount deja present(s) dans les .ini charges."
+        $ArkSettingStatusText.Text = (Get-GdST "$($items.Count) resultat(s) sur $($allItems.Count) reglages documentes; $presentCount deja present(s) dans les .ini charges.")
     }
 }
 
@@ -3870,7 +3871,7 @@ function Add-GdSArkSettingFromUi {
     }
     Update-GdSArkSettingFilter
     $compatWarning = if ($selected.Compatibility -eq 'Confirmed') { '' } else { ' Compatibilite ASA indiquee comme non confirmee par la source.' }
-    $ArkSettingStatusText.Text = "Ajoute/remplace : $($selected.Key)=$value dans $($selected.FileLabel), section [$($selected.Section)].$compatWarning Clique Enregistrer les 2 fichiers, puis redemarre le serveur."
+    $ArkSettingStatusText.Text = (Get-GdST "Ajoute/remplace : $($selected.Key)=$value dans $($selected.FileLabel), section [$($selected.Section)].$compatWarning Clique Enregistrer les 2 fichiers, puis redemarre le serveur.")
     Set-GlobalStatus "Reglage ARK prepare ($($selected.Key)=$value)."
 }
 
@@ -3880,7 +3881,7 @@ function Update-GdSArkEngramGallery {
     $query = ([string]$ArkEngramGallerySearch.Text).Trim()
     if (-not $query) {
         $ArkEngramGallery.ItemsSource = $script:ArkEngramCatalog
-        $ArkEngramGalleryStatus.Text = "$($script:ArkEngramCatalog.Count) engrammes affiches. Tape pour preciser (ex: porte, gateway, tourelle, turret, selle, saddle, tek)."
+        $ArkEngramGalleryStatus.Text = (Get-GdST "$($script:ArkEngramCatalog.Count) engrammes affiches. Tape pour preciser (ex: porte, gateway, tourelle, turret, selle, saddle, tek).")
         return
     }
 
@@ -3890,9 +3891,9 @@ function Update-GdSArkEngramGallery {
     })
     $ArkEngramGallery.ItemsSource = $visible
     if ($visible.Count -eq 0) {
-        $ArkEngramGalleryStatus.Text = "Aucun engramme trouve pour '$query'. Tu peux toujours coller une classe EngramEntry_*_C dans le champ manuel ci-dessus."
+        $ArkEngramGalleryStatus.Text = (Get-GdST "Aucun engramme trouve pour '$query'. Tu peux toujours coller une classe EngramEntry_*_C dans le champ manuel ci-dessus.")
     } else {
-        $ArkEngramGalleryStatus.Text = "$($visible.Count) engramme(s) trouve(s) pour '$query'. Selectionne une carte, puis clique Desactiver."
+        $ArkEngramGalleryStatus.Text = (Get-GdST "$($visible.Count) engramme(s) trouve(s) pour '$query'. Selectionne une carte, puis clique Desactiver.")
     }
 }
 
@@ -3917,12 +3918,12 @@ function Initialize-GdSArkEngramGalleryIfNeeded {
     $ArkEngramCombo.SelectedValuePath = 'EngramClass'
     $ArkEngramCombo.ItemsSource = $script:ArkEngramCatalog
     if ($script:ArkEngramCatalog.Count -gt 0) { $ArkEngramCombo.SelectedIndex = 0 }
-    $ArkEngramStatusText.Text = "$($script:ArkEngramCatalog.Count) engrammes - tape pour filtrer la liste (ex: gateway, tek, saddle); une classe EngramEntry_*_C de mod reste acceptee."
+    $ArkEngramStatusText.Text = (Get-GdST "$($script:ArkEngramCatalog.Count) engrammes - tape pour filtrer la liste (ex: gateway, tek, saddle); une classe EngramEntry_*_C de mod reste acceptee.")
     Enable-GdSComboSearch $ArkEngramCombo
 
     $script:ArkEngramGalleryCollection = New-Object System.Collections.ObjectModel.ObservableCollection[object]
     $ArkEngramGallery.ItemsSource = $script:ArkEngramGalleryCollection
-    $ArkEngramGalleryStatus.Text = "Chargement de $($script:ArkEngramCatalog.Count) engrammes..."
+    $ArkEngramGalleryStatus.Text = (Get-GdST "Chargement de $($script:ArkEngramCatalog.Count) engrammes...")
 
     $script:ArkEngramGalleryLoadIndex = 0
     $script:ArkEngramGalleryLoadTimer = New-Object System.Windows.Threading.DispatcherTimer
@@ -3936,7 +3937,7 @@ function Initialize-GdSArkEngramGalleryIfNeeded {
         if ($script:ArkEngramGalleryLoadIndex -ge $script:ArkEngramCatalog.Count) {
             $script:ArkEngramGalleryLoadTimer.Stop()
             $script:ArkEngramGalleryLoadTimer = $null
-            $ArkEngramGalleryStatus.Text = "$($script:ArkEngramCatalog.Count) engrammes affiches. Tape pour preciser (ex: porte, gateway, tourelle, turret, selle, saddle, tek)."
+            $ArkEngramGalleryStatus.Text = (Get-GdST "$($script:ArkEngramCatalog.Count) engrammes affiches. Tape pour preciser (ex: porte, gateway, tourelle, turret, selle, saddle, tek).")
         }
     })
     $script:ArkEngramGalleryLoadTimer.Start()
@@ -3967,7 +3968,7 @@ function Initialize-GdSArkConfigAssistants {
             if ($engramComboView) { $engramComboView.Refresh() }
             $ArkEngramCombo.SelectedItem = $selectedEngram
             $ArkEngramCombo.Text = [string]$selectedEngram.Display
-            $ArkEngramStatusText.Text = "Selectionne : $($selectedEngram.FriendlyName) - $($selectedEngram.EngramClass). Clique Desactiver pour preparer Game.ini."
+            $ArkEngramStatusText.Text = (Get-GdST "Selectionne : $($selectedEngram.FriendlyName) - $($selectedEngram.EngramClass). Clique Desactiver pour preparer Game.ini.")
         }
     })
 
@@ -4025,7 +4026,7 @@ function Add-GdSArkStackOverrideFromUi {
     $classString = Resolve-GdSArkStackItemClassFromUi
     $ArkGameIniText.Text = Set-GdSArkStackOverrideText -Text $ArkGameIniText.Text -ItemClassString $classString -MaxItemQuantity $qty
     Update-GdSArkStackFilter
-    $ArkStackStatusText.Text = "Ligne stack ajoutee/remplacee pour $classString -> $qty. Clique Enregistrer les 2 fichiers pour ecrire sur disque."
+    $ArkStackStatusText.Text = (Get-GdST "Ligne stack ajoutee/remplacee pour $classString -> $qty. Clique Enregistrer les 2 fichiers pour ecrire sur disque.")
     Set-GlobalStatus "Stack ARK prepare dans Game.ini ($classString -> $qty)."
 }
 
@@ -4052,7 +4053,7 @@ function Disable-GdSArkEngramFromUi {
     }
     $engramClass = Resolve-GdSArkEngramClassFromUi
     $ArkGameIniText.Text = Set-GdSArkEngramHiddenText -Text $ArkGameIniText.Text -EngramClassName $engramClass
-    $ArkEngramStatusText.Text = "Engramme desactive : $engramClass. Clique Enregistrer les 2 fichiers, puis redemarre le serveur."
+    $ArkEngramStatusText.Text = (Get-GdST "Engramme desactive : $engramClass. Clique Enregistrer les 2 fichiers, puis redemarre le serveur.")
     Set-GlobalStatus "Restriction ARK preparee dans Game.ini ($engramClass)."
 }
 
@@ -4063,9 +4064,9 @@ function Restore-GdSArkEngramFromUi {
     $after = Remove-GdSArkEngramOverrideText -Text $before -EngramClassName $engramClass
     $ArkGameIniText.Text = $after
     if ($after -eq $before) {
-        $ArkEngramStatusText.Text = "Aucune restriction trouvee pour $engramClass."
+        $ArkEngramStatusText.Text = (Get-GdST "Aucune restriction trouvee pour $engramClass.")
     } else {
-        $ArkEngramStatusText.Text = "Restriction retiree pour $engramClass. Clique Enregistrer les 2 fichiers, puis redemarre le serveur."
+        $ArkEngramStatusText.Text = (Get-GdST "Restriction retiree pour $engramClass. Clique Enregistrer les 2 fichiers, puis redemarre le serveur.")
     }
     Set-GlobalStatus "Restriction ARK retiree dans Game.ini ($engramClass)."
 }
@@ -4076,7 +4077,7 @@ function Update-GdSArkStatIndexDescription {
         $ArkStatIndexDescriptionText.Text = ''
         return
     }
-    $ArkStatIndexDescriptionText.Text = "Index $($selected.Index) - $($selected.LabelFr) : $($selected.Description)"
+    $ArkStatIndexDescriptionText.Text = (Get-GdST "Index $($selected.Index) - $($selected.LabelFr) : $($selected.Description)")
 }
 
 function Add-GdSArkStatMultiplierFromUi {
@@ -4098,7 +4099,7 @@ function Add-GdSArkStatMultiplierFromUi {
     $index = [int]$ArkStatIndexCombo.SelectedItem.Index
     $label = [string]$ArkStatIndexCombo.SelectedItem.LabelFr
     $ArkGameIniText.Text = Set-GdSArkStatMultiplierText -Text $ArkGameIniText.Text -Prefix $prefix -Index $index -Multiplier $mult
-    $ArkStatStatusText.Text = "Ligne stat ajoutee/remplacee : $prefix[$index] ($label) = $($mult.ToString('0.######', [System.Globalization.CultureInfo]::InvariantCulture)). Clique Enregistrer les 2 fichiers pour ecrire sur disque."
+    $ArkStatStatusText.Text = (Get-GdST "Ligne stat ajoutee/remplacee : $prefix[$index] ($label) = $($mult.ToString('0.######', [System.Globalization.CultureInfo]::InvariantCulture)). Clique Enregistrer les 2 fichiers pour ecrire sur disque.")
     Set-GlobalStatus "Multiplicateur ARK prepare dans Game.ini ($label)."
 }
 
@@ -4410,7 +4411,7 @@ function Load-ConfigFields {
         }
     }
     if ($driftLines.Count -gt 0) {
-        $ConfigFieldsDriftText.Text = "Le .ini a ete modifie directement depuis le dernier enregistrement ici :`n" + ($driftLines.ToArray() -join "`n") + "`nClique Enregistrer pour que config.json reflete ces valeurs."
+        $ConfigFieldsDriftText.Text = Get-GdST ("Le .ini a ete modifie directement depuis le dernier enregistrement ici :`n" + ($driftLines.ToArray() -join "`n") + "`nClique Enregistrer pour que config.json reflete ces valeurs.")
         $ConfigFieldsDriftText.Visibility = 'Visible'
     } else {
         $ConfigFieldsDriftText.Visibility = 'Collapsed'
@@ -4427,7 +4428,7 @@ function Load-ConfigFields {
         $argsText = if ($start.Arguments -is [string]) { $start.Arguments } else { ($start.Arguments -join ' ') }
         $LaunchCommandText.Text = "$($start.Exe) $argsText"
     } catch {
-        $LaunchCommandText.Text = "(Impossible de reconstruire la ligne de commande: $($_.Exception.Message))"
+        $LaunchCommandText.Text = (Get-GdST "(Impossible de reconstruire la ligne de commande: $($_.Exception.Message))")
     }
 }
 
@@ -4468,14 +4469,14 @@ function Save-GdSArkMapSelection {
     Save-GdSConfig -Config $cfg
     Set-GlobalStatus "Carte changee pour '$map'. Redemarre le serveur pour appliquer."
     Load-ConfigFields
-    $ArkMapStatusText.Text = "Enregistre le $(Get-Date -Format 'HH:mm:ss')"
+    $ArkMapStatusText.Text = (Get-GdST "Enregistre le $(Get-Date -Format 'HH:mm:ss')")
 }
 
 $ArkMapCombo.Add_SelectionChanged({ Invoke-Safe { Save-GdSArkMapSelection } 'Changement de carte' })
 
 $BtnAddArkMap.Add_Click({
     Invoke-Safe {
-        $name = [Microsoft.VisualBasic.Interaction]::InputBox('Identifiant exact de la carte moddee (ex: LostColony_WP) :', 'Ajouter une carte non officielle', '')
+        $name = [Microsoft.VisualBasic.Interaction]::InputBox((Get-GdST 'Identifiant exact de la carte moddee (ex: LostColony_WP) :'), (Get-GdST 'Ajouter une carte non officielle'), '')
         $name = $name.Trim()
         if (-not $name) { return }
         if ($ArkMapCombo.Items -notcontains $name) { $ArkMapCombo.Items.Add($name) | Out-Null }
@@ -4520,7 +4521,7 @@ $BtnSaveConfigFields.Add_Click({
         }
 
         & (Get-GdSGameAdapter).WriteConfigFields $cfg $values
-        $ConfigFieldsStatusText.Text = "Enregistre le $(Get-Date -Format 'HH:mm:ss')"
+        $ConfigFieldsStatusText.Text = (Get-GdST "Enregistre le $(Get-Date -Format 'HH:mm:ss')")
         Set-GlobalStatus "Configuration enregistree. Redemarre le serveur pour appliquer les changements."
         Load-ConfigFields
     } 'Enregistrement configuration (Reseau/General)'
@@ -4602,12 +4603,12 @@ function Invoke-GdSArkIniSearch {
             $tb.ScrollToLine([Math]::Max(0, $line - 1))
             $script:ArkIniSearchBoxIdx = $t.b
             $script:ArkIniSearchFrom = $idx + $term.Length
-            $ArkIniSearchStatus.Text = "Trouve dans $($names[$t.b]) - ligne $line"
+            $ArkIniSearchStatus.Text = (Get-GdST "Trouve dans $($names[$t.b]) - ligne $line")
             return
         }
     }
     $script:ArkIniSearchBoxIdx = 0; $script:ArkIniSearchFrom = 0
-    $ArkIniSearchStatus.Text = "Aucun resultat pour `"$term`""
+    $ArkIniSearchStatus.Text = (Get-GdST ('Aucun resultat pour "{0}"' -f $term))
 }
 
 $BtnArkIniSearch.Add_Click({ Invoke-Safe { Invoke-GdSArkIniSearch } 'Recherche dans les fichiers ini ARK' })
@@ -4868,7 +4869,7 @@ $BtnInstallArkModById.Add_Click({
             $ArkModIdText.Text = ''
             $ArkModNameText.Text = ''
         } else {
-            $ArkModInstallStatusText.Text = "L'ID $id est deja installe (actif ou desactive)."
+            $ArkModInstallStatusText.Text = (Get-GdST "L'ID $id est deja installe (actif ou desactive).")
         }
         Refresh-ArkModsUI
     } 'Installation mod CurseForge ARK'
@@ -4991,8 +4992,8 @@ function Show-ArkModSyncDialog {
     $btnClose = $dlg.FindName('BtnSyncClose')
     $btnRun = $dlg.FindName('BtnSyncRun')
 
-    $introText.Text = "Source : '$sourceName'. Coche les mods a copier, puis les serveurs qui doivent les recevoir. Ajout seulement : rien n'est retire des serveurs cibles, l'ordre et l'etat (actif / desactive) des mods de la source sont repris. Un serveur deja lance devra redemarrer pour charger les nouveaux mods."
-    $modsTitle.Text = "Mods de '$sourceName'"
+    $introText.Text = (Get-GdST "Source : '$sourceName'. Coche les mods a copier, puis les serveurs qui doivent les recevoir. Ajout seulement : rien n'est retire des serveurs cibles, l'ordre et l'etat (actif / desactive) des mods de la source sont repris. Un serveur deja lance devra redemarrer pour charger les nouveaux mods.")
+    $modsTitle.Text = (Get-GdST "Mods de '$sourceName'")
 
     foreach ($m in $mods) {
         $cb = New-Object System.Windows.Controls.CheckBox
@@ -5006,7 +5007,7 @@ function Show-ArkModSyncDialog {
     }
     foreach ($t in $targets) {
         $cb = New-Object System.Windows.Controls.CheckBox
-        $cb.Content = if ($t.Running) { "$($t.Name)  - en marche (redemarrage requis)" } else { "$($t.Name)  - arrete" }
+        $cb.Content = (Get-GdST $(if ($t.Running) { "$($t.Name)  - en marche (redemarrage requis)" } else { "$($t.Name)  - arrete" }))
         $cb.Tag = [string]$t.Name
         $cb.Foreground = '#eef2ee'
         $cb.Margin = '0,0,0,4'
@@ -5089,7 +5090,7 @@ function Set-PlayersColumn {
        Les largeurs fixes d'avant coupaient le texte des colonnes ARK (EOS = 32 caracteres, IP + heure...). #>
     param([int]$Index, [string]$Header, [double]$Width, [bool]$Visible = $true)
     $col = $PlayersGrid.Columns[$Index]
-    $col.Header = $Header
+    $col.Header = (Get-GdST $Header)
     $col.Width = if ($Width -gt 0) { New-Object System.Windows.Controls.DataGridLength -ArgumentList $Width } else { [System.Windows.Controls.DataGridLength]::Auto }
     $col.Visibility = if ($Visible) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
 }
@@ -5151,7 +5152,7 @@ function Refresh-PlayersUI {
             $resp = Invoke-PalApi -Endpoint 'players' -TimeoutSec 5
         } catch {
             $PlayersGrid.ItemsSource = @()
-            $PlayersSummaryText.Text = "Joueurs en ligne: - (API indisponible: $($_.Exception.Message))"
+            $PlayersSummaryText.Text = (Get-GdST "Joueurs en ligne: - (API indisponible: $($_.Exception.Message))")
             $OnlinePlayersBadgeText.Text = '-'
             $TopPlayersCountText.Text = '-'
             return
@@ -5171,7 +5172,7 @@ function Refresh-PlayersUI {
             $players = @(Get-GdSServerPlayers)
         } catch {
             $PlayersGrid.ItemsSource = @()
-            $PlayersSummaryText.Text = "Joueurs en ligne: - ($($_.Exception.Message))"
+            $PlayersSummaryText.Text = (Get-GdST "Joueurs en ligne: - ($($_.Exception.Message))")
             $OnlinePlayersBadgeText.Text = '-'
             $TopPlayersCountText.Text = '-'
             return
@@ -5223,7 +5224,7 @@ function Refresh-PlayersUI {
         $countFromAdapter = Get-GdSServerPlayerCount
         if ($null -ne $countFromAdapter) { $displayCount = [int]$countFromAdapter }
     }
-    $PlayersSummaryText.Text = "Joueurs en ligne: $displayCount"
+    $PlayersSummaryText.Text = (Get-GdST "Joueurs en ligne: $displayCount")
     $OnlinePlayersBadgeText.Text = [string]$displayCount
     $TopPlayersCountText.Text = [string]$displayCount
 }
@@ -5363,6 +5364,7 @@ $BtnUnbanPlayer.Add_Click({
 # ===========================================================================
 
 function Write-ApiOutput([string]$title, $data) {
+    $title = Get-GdST $title
     $json = if ($data -is [string]) { $data } else { $data | ConvertTo-Json -Depth 6 }
     $ApiOutputText.Text = "== $title == ($(Get-Date -Format 'HH:mm:ss'))`r`n$json`r`n`r`n" + $ApiOutputText.Text
 }
@@ -5414,6 +5416,7 @@ function Update-AsaApiCacheStatusText {
     } else {
         'Compatibilite avec le build installe : impossible a verifier pour le moment.'
     }
+    $AsaApiCacheStatusText.Text = Get-GdST $AsaApiCacheStatusText.Text
 }
 
 $script:DiscordStyleUi = @{
@@ -5491,7 +5494,7 @@ function Load-ToolSettings {
         } elseif (Test-GdSAsaApiInstalled -Cfg $cfg) {
             $ver = Get-GdSAsaApiInstalledVersion -Cfg $cfg
             $verText = if ($ver) { $ver } else { 'inconnue - installee avant ce suivi ou jamais mise a jour via GdSJeux' }
-            $AsaApiStatusText.Text = "API installee (version $verText). Verifiee/mise a jour automatiquement avec le bouton 'Verifier / installer la mise a jour' ci-dessus, ou sur toutes les cartes d'un coup avec le bouton ci-contre."
+            $AsaApiStatusText.Text = (Get-GdST "API installee (version $verText). Verifiee/mise a jour automatiquement avec le bouton 'Verifier / installer la mise a jour' ci-dessus, ou sur toutes les cartes d'un coup avec le bouton ci-contre.")
             $BtnInstallAsaApiFirstTime.IsEnabled = $true
             $BtnInstallAsaApiFirstTime.Content = (Get-GdST "Mettre a jour l'API partout")
         } else {
@@ -5505,7 +5508,7 @@ function Load-ToolSettings {
         if (Test-GdSOxideInstalled -Cfg $cfg) {
             $ver = Get-GdSOxideInstalledVersion -Cfg $cfg
             $verText = if ($ver) { $ver } else { 'inconnue - installee avant ce suivi ou jamais mise a jour via GdSJeux' }
-            $OxideStatusText.Text = "Oxide installe (version $verText). Verifie/mis a jour automatiquement avec le bouton 'Verifier / installer la mise a jour' ci-dessus, ou directement avec le bouton ci-contre."
+            $OxideStatusText.Text = (Get-GdST "Oxide installe (version $verText). Verifie/mis a jour automatiquement avec le bouton 'Verifier / installer la mise a jour' ci-dessus, ou directement avec le bouton ci-contre.")
             $BtnInstallOxideFirstTime.IsEnabled = $true
             $BtnInstallOxideFirstTime.Content = (Get-GdST "Verifier / mettre a jour Oxide")
         } else {
@@ -5978,7 +5981,7 @@ $BtnInstallAsaApiFirstTime.Add_Click({
     $confirmMsg = "Installer l'API (loader de plugins) sur ce serveur ARK ? Le serveur demarrera ensuite via AsaApiLoader.exe au lieu de l'executable natif."
     if (-not (Show-Confirm $confirmMsg)) { return }
     Invoke-Safe {
-        $AsaApiStatusText.Text = if ($firstInstall) { 'Installation de l''API en arriere-plan...' } else { 'Verification de l''API en arriere-plan...' }
+        $AsaApiStatusText.Text = (Get-GdST $(if ($firstInstall) { 'Installation de l''API en arriere-plan...' } else { 'Verification de l''API en arriere-plan...' }))
         $BtnInstallAsaApiFirstTime.IsEnabled = $false
         $modulePath = Join-Path $PSScriptRoot 'Modules\GdSJeuxCore.psm1'
         $configPath = Get-GdSActiveServerConfigPath
@@ -6014,7 +6017,7 @@ $BtnInstallArkPlugin.Add_Click({
     if ((Get-GdSActiveGameName) -ne 'ArkAscended') { return }
     if ($script:ArkPluginAllUpdateJob) { Show-Info 'Une mise a jour ArkShop est deja en cours.'; return }
     $d = New-Object System.Windows.Forms.OpenFileDialog
-    $d.Filter = 'Tous les fichiers (*.*)|*.*'
+    $d.Filter = (Get-GdST 'Tous les fichiers (*.*)|*.*')
     $d.Multiselect = $true
     $d.Title = (Get-GdST 'Choisir les fichiers de la mise a jour ArkShop')
     if ($d.ShowDialog() -ne 'OK') { return }
@@ -6048,7 +6051,7 @@ $BtnInstallOxideFirstTime.Add_Click({
     }
     if (-not (Show-Confirm $confirmMsg)) { return }
     Invoke-Safe {
-        $OxideStatusText.Text = if ($firstInstall) { 'Installation d''Oxide en arriere-plan...' } else { 'Verification d''Oxide en arriere-plan...' }
+        $OxideStatusText.Text = (Get-GdST $(if ($firstInstall) { 'Installation d''Oxide en arriere-plan...' } else { 'Verification d''Oxide en arriere-plan...' }))
         $BtnInstallOxideFirstTime.IsEnabled = $false
         $modulePath = Join-Path $PSScriptRoot 'Modules\GdSJeuxCore.psm1'
         $configPath = Get-GdSActiveServerConfigPath
@@ -6062,7 +6065,7 @@ $BtnInstallRustPlugin.Add_Click({
     $cfg = Get-GdSConfig
     if (-not (Test-GdSOxideInstalled -Cfg $cfg)) { Show-Info "Installe d'abord Oxide (bouton 'Installer Oxide sur ce serveur' ci-dessus) avant d'ajouter un plugin."; return }
     $d = New-Object System.Windows.Forms.OpenFileDialog
-    $d.Filter = 'Plugin Oxide (*.cs;*.zip)|*.cs;*.zip'
+    $d.Filter = (Get-GdST 'Plugin Oxide (*.cs;*.zip)|*.cs;*.zip')
     $d.Title = (Get-GdST "Choisir le fichier .cs (ou zip) du plugin Oxide a installer/mettre a jour")
     if ($d.ShowDialog() -ne 'OK') { return }
     Invoke-Safe {
@@ -6088,7 +6091,7 @@ $BtnSearchRustMods.Add_Click({
             $search = Search-GdSUmodPlugins -Query $query -Game 'rust'
             $RustModSearchResultsGrid.ItemsSource = $search.Results
             $pagesInfo = if ($search.FetchedPages -lt $search.LastPage) { " ($($search.FetchedPages)/$($search.LastPage) pages chargees - affine ta recherche pour voir le reste)" } else { '' }
-            $RustModSearchStatusText.Text = "$($search.Total) resultat(s) trouve(s) sur umod.org - $($search.Results.Count) affiche(s)$pagesInfo."
+            $RustModSearchStatusText.Text = (Get-GdST "$($search.Total) resultat(s) trouve(s) sur umod.org - $($search.Results.Count) affiche(s)$pagesInfo.")
         } finally {
             $BtnSearchRustMods.IsEnabled = $true
         }
@@ -6116,11 +6119,11 @@ $BtnInstallRustModFromSearch.Add_Click({
     if (-not (Test-GdSOxideInstalled -Cfg $cfg)) { Show-Info "Installe d'abord Oxide (onglet Parametres, section Oxide et plugins) avant d'ajouter un plugin."; return }
     if (-not (Show-Confirm "Installer/mettre a jour le plugin '$($selected.Name)' (par $($selected.Author)) sur ce serveur ?")) { return }
     Invoke-Safe {
-        $RustModInstallStatusText.Text = "Installation de '$($selected.Name)' en cours..."
+        $RustModInstallStatusText.Text = (Get-GdST "Installation de '$($selected.Name)' en cours...")
         $BtnInstallRustModFromSearch.IsEnabled = $false
         try {
             $pluginName = Install-GdSUmodPlugin -Cfg $cfg -Slug $selected.Slug
-            $RustModInstallStatusText.Text = "Plugin '$pluginName' installe/mis a jour avec succes."
+            $RustModInstallStatusText.Text = (Get-GdST "Plugin '$pluginName' installe/mis a jour avec succes.")
             Set-GlobalStatus "Plugin '$pluginName' installe/mis a jour depuis umod.org (config/donnees existantes preservees)."
             Refresh-RustPluginsUI
         } finally {
@@ -6310,7 +6313,7 @@ $timer.Add_Tick({
             $script:ArkPluginAllUpdateJob = $null
             $BtnInstallArkPlugin.IsEnabled = $true
             $report = try {
-                $labels = @{ Installe = 'mise a jour'; Allumee = 'SAUTEE (allumee)'; SansArkShop = 'SAUTEE (pas de dossier ArkShop)'; Erreur = 'ERREUR' }
+                $labels = @{ Installe = (Get-GdST 'mise a jour'); Allumee = (Get-GdST 'SAUTEE (allumee)'); SansArkShop = (Get-GdST 'SAUTEE (pas de dossier ArkShop)'); Erreur = (Get-GdST 'ERREUR') }
                 $rows = @(Receive-Job -Job $job -ErrorAction Stop)
                 Set-GlobalStatus "ArkShop : $(@($rows | Where-Object { $_.Status -eq 'Installe' }).Count) carte(s) mise(s) a jour, $(@($rows | Where-Object { $_.Status -ne 'Installe' }).Count) non traitee(s)."
                 ($rows | ForEach-Object {
@@ -6366,7 +6369,7 @@ $timer.Add_Tick({
             try {
                 $deployResult = Receive-Job -Job $script:ArkShopDeployJob -ErrorAction Stop
                 $detail = ($deployResult.Servers | ForEach-Object {
-                    $state = if ($_.SyncSuccess -and $_.StartSuccess) { 'OK' } elseif (-not $_.StopSuccess) { 'pas arrete' } elseif (-not $_.SyncSuccess) { 'copie echouee' } else { 'redemarrage echoue' }
+                    $state = Get-GdST $(if ($_.SyncSuccess -and $_.StartSuccess) { 'OK' } elseif (-not $_.StopSuccess) { 'pas arrete' } elseif (-not $_.SyncSuccess) { 'copie echouee' } else { 'redemarrage echoue' })
                     "$($_.ServerName): $state"
                 }) -join "`n"
                 Set-GlobalStatus $deployResult.Message $(-not $deployResult.Success)
@@ -6391,7 +6394,7 @@ $timer.Add_Tick({
                 $last = $progressRecords[$progressRecords.Count - 1]
                 if ($last.RecordType -ne 'Completed') {
                     $DeleteProfileProgressBar.Value = $last.PercentComplete
-                    $DeleteProfileProgressText.Text = "Suppression de '$($script:DeleteProfileName)' : $($last.StatusDescription)"
+                    $DeleteProfileProgressText.Text = (Get-GdST "Suppression de '$($script:DeleteProfileName)' : $($last.StatusDescription)")
                 }
             }
             if ($script:DeleteProfileJob.State -in @('Completed', 'Failed', 'Stopped')) {
@@ -6487,13 +6490,13 @@ $timer.Add_Tick({
                 if ($script:BulkStopTotal -gt 0 -and $stoppedSoFar -lt $script:BulkStopTotal) {
                     # Les arrets tournent en parallele (un Job par serveur) : la barre reste animee tant qu'aucun n'est
                     # termine, puis avance de serveur en serveur.
-                    $BulkActionsStatusText.Text = "Arret en cours : $stoppedSoFar/$($script:BulkStopTotal) arrete(s) - $groupElapsed s (sauvegarde du monde, souvent 15 a 60 s). GdS reste utilisable."
+                    $BulkActionsStatusText.Text = (Get-GdST "Arret en cours : $stoppedSoFar/$($script:BulkStopTotal) arrete(s) - $groupElapsed s (sauvegarde du monde, souvent 15 a 60 s). GdS reste utilisable.")
                     if ($stoppedSoFar -gt 0) { Set-BulkProgress -Visible $true -Value $stoppedSoFar -Maximum $script:BulkStopTotal } else { Set-BulkProgress -Visible $true }
                 } elseif ($done -lt $script:BulkStartTotal) {
-                    $BulkActionsStatusText.Text = "Demarrage : $done/$($script:BulkStartTotal) lance(s) - $groupElapsed s (vague suivante des que la premiere repond, 5 min max)..."
+                    $BulkActionsStatusText.Text = (Get-GdST "Demarrage : $done/$($script:BulkStartTotal) lance(s) - $groupElapsed s (vague suivante des que la premiere repond, 5 min max)...")
                     Set-BulkProgress -Visible $true -Value $done -Maximum $script:BulkStartTotal
                 } else {
-                    $BulkActionsStatusText.Text = "$done/$($script:BulkStartTotal) lance(s) - verification qu'ils repondent (10 min max) - $groupElapsed s..."
+                    $BulkActionsStatusText.Text = (Get-GdST "$done/$($script:BulkStartTotal) lance(s) - verification qu'ils repondent (10 min max) - $groupElapsed s...")
                     Set-BulkProgress -Visible $true
                 }
             }
@@ -6532,7 +6535,7 @@ $timer.Add_Tick({
                 Refresh-Dashboard
             } else {
                 $elapsed = [int]((Get-Date) - $script:BulkUpdateStartedAt).TotalMinutes
-                $BulkActionsStatusText.Text = "Mise a jour groupee en cours... ($elapsed min)"
+                $BulkActionsStatusText.Text = (Get-GdST "Mise a jour groupee en cours... ($elapsed min)")
                 Set-BulkProgress -Visible $true
             }
         }
@@ -6560,10 +6563,10 @@ $timer.Add_Tick({
                     $UpdateProgressBar.IsIndeterminate = $false
                     $UpdateProgressBar.Value = [Math]::Min(100, [Math]::Max(0, $progress.Percent))
                     $pct = $progress.Percent.ToString('0.0', [System.Globalization.CultureInfo]::GetCultureInfo('fr-CA'))
-                    $UpdateStatusText.Text = "$($script:UpdateProgressBase) $spin  $pct % ($($progress.Phase)) - depuis $minutes min"
+                    $UpdateStatusText.Text = (Get-GdST "$($script:UpdateProgressBase) $spin  $pct % ($($progress.Phase)) - depuis $minutes min")
                 } else {
                     $UpdateProgressBar.IsIndeterminate = $true
-                    $UpdateStatusText.Text = "$($script:UpdateProgressBase) $spin  SteamCMD travaille - depuis $minutes min"
+                    $UpdateStatusText.Text = (Get-GdST "$($script:UpdateProgressBase) $spin  SteamCMD travaille - depuis $minutes min")
                 }
             } catch {}
         }
@@ -6596,7 +6599,7 @@ $timer.Add_Tick({
                         }
                         $retry = Start-GdSServerUpdate
                         $retry | Add-Member -NotePropertyName GdSAttempt -NotePropertyValue ($attempt + 1) -Force
-                        $UpdateStatusText.Text = "Installation en cours (SteamCMD) - nouvel essai automatique $($attempt + 1) sur 3..."
+                        $UpdateStatusText.Text = (Get-GdST "Installation en cours (SteamCMD) - nouvel essai automatique $($attempt + 1) sur 3...")
                         $script:UpdateProcess = $retry
                         $retried = $true
                     } catch {}
@@ -6610,6 +6613,7 @@ $timer.Add_Tick({
             } else {
                 "Mise a jour terminee ($(Get-Date -Format 'HH:mm:ss'))."
             }
+            $UpdateStatusText.Text = Get-GdST $UpdateStatusText.Text
             if (-not $filesOk) {
                 Set-GlobalStatus "L'installation n'a telecharge aucun fichier du jeu. Clique Mettre a jour (Tableau de bord) pour reessayer ; le detail est dans update.log." $true
             }
@@ -7062,7 +7066,7 @@ function Build-ServerTabs {
         $addBtn.FontWeight = 'Bold'
         $addBtn.Background = '#1c2620'
         $addBtn.Foreground = 'White'
-        $addBtn.ToolTip = "Nouveau serveur $(Get-GdSGameDisplayName -Game $script:ExpandedGame)"
+        $addBtn.ToolTip = (Get-GdST "Nouveau serveur $(Get-GdSGameDisplayName -Game $script:ExpandedGame)")
         $addBtn.Add_Click({ Invoke-Safe { & $newServerFromTabs $script:ExpandedGame } 'Nouveau serveur' }.GetNewClosure())
         [void]$ServerTabsPanel.Children.Add($addBtn)
     }
@@ -7637,7 +7641,7 @@ $BtnDeleteProfile.Add_Click({
         $BtnDeleteProfile.IsEnabled = $false
         $DeleteProfileProgressPanel.Visibility = 'Visible'
         $DeleteProfileProgressBar.Value = 0
-        $DeleteProfileProgressText.Text = "Suppression de '$activeName' : demarrage..."
+        $DeleteProfileProgressText.Text = (Get-GdST "Suppression de '$activeName' : demarrage...")
         $modulePath = Join-Path $PSScriptRoot 'Modules\GdSJeuxCore.psm1'
         $script:DeleteProfileJob = Start-Job -ScriptBlock {
             param($ModulePath, $Name)
@@ -7691,7 +7695,7 @@ function Refresh-ClusterAndAutoStartUI {
         $ChkStartWithWindows.IsChecked = (Test-GdSStartWithWindows)
         $isArk = (Get-GdSActiveGameName) -eq 'ArkAscended'
         $ArkClusterSection.Visibility = if ($isArk) { 'Visible' } else { 'Collapsed' }
-        if ($isArk) { $ArkClusterStatusText.Text = Get-GdSArkClusterStatusFor -ServerName $name }
+        if ($isArk) { $ArkClusterStatusText.Text = Get-GdST (Get-GdSArkClusterStatusFor -ServerName $name) }
     } finally { $script:LoadingClusterUI = $false }
 }
 
@@ -7715,7 +7719,7 @@ $BtnServiceAccount.Add_Click({
     Invoke-Safe {
         $msg = "Le service Windows de ce serveur va tourner sous ton compte Windows, pour qu'il voie le dossier du cluster d'un autre PC des que l'ordinateur est allume.`n`nWindows va te demander ton mot de passe. GDS Jeux le donne a Windows pour le service et ne le garde pas."
         if (-not (Show-Confirm $msg)) { return }
-        $cred = Get-Credential -UserName "$env:USERDOMAIN\$env:USERNAME" -Message 'Mot de passe de ton compte Windows, pour le service du serveur'
+        $cred = Get-Credential -UserName "$env:USERDOMAIN\$env:USERNAME" -Message (Get-GdST 'Mot de passe de ton compte Windows, pour le service du serveur')
         if (-not $cred) { return }
         Set-GlobalStatus (Set-GdSServiceAccountFor -ServerName (Get-GdSActiveServerName) -Credential $cred)
     } 'Compte du service'
@@ -7747,7 +7751,7 @@ function Show-GdSClusterJoinPathsDialog {
         $box = New-Object System.Windows.Controls.TextBox
         # La cle (mot de passe du compte reserve) n'est jamais affichee : seulement copiee.
         $cut = $p.IndexOf('#cle=')
-        $box.Text = if ($cut -ge 0) { $p.Substring(0, $cut) + '   (+ cle)' } else { $p }
+        $box.Text = if ($cut -ge 0) { $p.Substring(0, $cut) + (Get-GdST '   (+ cle)') } else { $p }
         $box.IsReadOnly = $true
         $box.Width = 340
         $box.Margin = '0,0,8,0'
@@ -7761,8 +7765,8 @@ function Show-GdSClusterJoinPathsDialog {
             [System.Windows.Clipboard]::SetText([string]$src.Tag)
             $shown = [string]$src.Tag
             $cut = $shown.IndexOf('#cle=')
-            if ($cut -ge 0) { $shown = $shown.Substring(0, $cut) + ' (avec sa cle)' }
-            $status.Text = "Copie : $shown"
+            if ($cut -ge 0) { $shown = $shown.Substring(0, $cut) + (Get-GdST ' (avec sa cle)') }
+            $status.Text = (Get-GdST "Copie : $shown")
         }.GetNewClosure())
         [void]$row.Children.Add($btn)
         [void]$panel.Children.Add($row)
@@ -7794,7 +7798,7 @@ function Show-GdSActiveClusterJoinPaths {
 $BtnArkClusterCreate.Add_Click({
     Invoke-Safe {
         $fbd = New-Object System.Windows.Forms.FolderBrowserDialog
-        $fbd.Description = 'Dossier du cluster sur CE PC (il sera partage avec les autres GDS Jeux)'
+        $fbd.Description = (Get-GdST 'Dossier du cluster sur CE PC (il sera partage avec les autres GDS Jeux)')
         $fbd.SelectedPath = Join-Path $PSScriptRoot 'cluster-ark'
         if ($fbd.ShowDialog() -ne [System.Windows.Forms.DialogResult]::OK) { return }
         $folder = $fbd.SelectedPath
@@ -7811,7 +7815,7 @@ $BtnArkClusterJoin.Add_Click({
         $clip = ''
         try { if ([System.Windows.Clipboard]::ContainsText()) { $clip = [System.Windows.Clipboard]::GetText() } } catch {}
         $default = Get-GdSArkClusterJoinDefault -ClipboardText $clip -ServerName (Get-GdSActiveServerName)
-        $path = [Microsoft.VisualBasic.Interaction]::InputBox("Chemin du dossier du cluster.`n`nSur le premier PC : son dossier local.`nSur un autre PC : colle le chemin copie avec Copier le chemin pour rejoindre (ex. \\192.168.1.20\cluster-ark).", 'Rejoindre un cluster ARK', $default)
+        $path = [Microsoft.VisualBasic.Interaction]::InputBox((Get-GdST "Chemin du dossier du cluster.`n`nSur le premier PC : son dossier local.`nSur un autre PC : colle le chemin copie avec Copier le chemin pour rejoindre (ex. \\192.168.1.20\cluster-ark)."), (Get-GdST 'Rejoindre un cluster ARK'), $default)
         if ([string]::IsNullOrWhiteSpace($path)) { return }
         $bridge = Join-GdSArkClusterFromText -ServerName (Get-GdSActiveServerName) -Text $path.Trim()
         Refresh-ClusterAndAutoStartUI
@@ -7830,7 +7834,7 @@ $BtnArkClusterShare.Add_Click({
             "Ce compte ne peut ouvrir aucune session (ni a l'ecran, ni en bureau a distance) et touche seulement au dossier du cluster.`n`n" +
             "Il faut GDS Jeux lance en administrateur. Arreter le partage retire tout."
         if (-not (Show-Confirm $msg)) { return }
-        $allowed = [Microsoft.VisualBasic.Interaction]::InputBox("Depuis quelles adresses l'autre PC peut-il joindre le partage ?`n`nAdresse de l'autre PC (ex. 192.168.1.25) ou son reseau (ex. 192.168.1.0/24), reseau local ou VPN, separes par des virgules.`n`nPar defaut : les reseaux prives seulement (jamais Internet).", 'Partager le dossier du cluster', '192.168.0.0/16,10.0.0.0/8,172.16.0.0/12')
+        $allowed = [Microsoft.VisualBasic.Interaction]::InputBox((Get-GdST "Depuis quelles adresses l'autre PC peut-il joindre le partage ?`n`nAdresse de l'autre PC (ex. 192.168.1.25) ou son reseau (ex. 192.168.1.0/24), reseau local ou VPN, separes par des virgules.`n`nPar defaut : les reseaux prives seulement (jamais Internet)."), (Get-GdST 'Partager le dossier du cluster'), '192.168.0.0/16,10.0.0.0/8,172.16.0.0/12')
         if ([string]::IsNullOrWhiteSpace($allowed)) { return }
         $r = New-GdSArkClusterShareAccess -Folder $folder -AllowedAddresses $allowed.Trim() -ShareName 'cluster-ark'
         Set-GlobalStatus 'Dossier du cluster partage.'
@@ -7920,11 +7924,11 @@ $BtnUpdateApp.Add_Click({
             "Tes reglages, tes serveurs et tes sauvegardes ne sont pas touches, et tes serveurs de jeu continuent de tourner. " +
             "GDS Jeux va redemarrer tout seul a la fin.`n`nInstaller maintenant ?"
         if (-not (Show-Confirm $question)) { return }
-        $AppUpdateStatusText.Text = "Telechargement et installation de la version $($r.Version)..."
+        $AppUpdateStatusText.Text = (Get-GdST "Telechargement et installation de la version $($r.Version)...")
         Invoke-GdSUiRender
         $res = Invoke-GdSSelfUpdate -Release $r
         if (-not $res.Success) {
-            $AppUpdateStatusText.Text = "La mise a jour n'a pas pu etre installee, rien n'a change : $($res.Message)"
+            $AppUpdateStatusText.Text = (Get-GdST "La mise a jour n'a pas pu etre installee, rien n'a change : $($res.Message)")
             return
         }
         Show-Info "La version $($r.Version) de GDS Jeux est installee. GDS Jeux va redemarrer."
@@ -7939,8 +7943,8 @@ $BtnUpdateApp.Add_Click({
 # Version visible : titre de la fenetre et onglet Parametres.
 try {
     $installedVersion = Get-GdSInstalledVersion
-    $window.Title = "GDS Jeux $installedVersion - Gestionnaire de serveurs de jeu"
-    $AppVersionText.Text = "Version installee : $installedVersion"
+    $window.Title = (Get-GdST "GDS Jeux $installedVersion - Gestionnaire de serveurs de jeu")
+    $AppVersionText.Text = (Get-GdST "Version installee : $installedVersion")
 } catch {}
 
 # Version publique : une installation neuve n'a encore aucun serveur. On fait creer le premier

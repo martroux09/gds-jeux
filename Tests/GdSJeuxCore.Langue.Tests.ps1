@@ -125,6 +125,18 @@ Describe 'Langue de la fenetre' {
         Get-GdST 'Nom-Serveur-1' | Should Be 'Nom-Serveur-1'
     }
 
+    It 'traduit les questions, les erreurs et les textes d''etat de la fenetre' {
+        Initialize-GdSLanguage -Root $root -Language 'en' | Out-Null
+        Get-GdST "Programmer l'arret de ces 2 serveur(s) Rust dans 5 minute(s) ? Les joueurs de CHAQUE serveur seront prevenus dans le jeu et sur Discord.`n`nA`nB" |
+            Should Be "Schedule the stop of these 2 Rust server(s) in 5 minute(s)? Players on EACH server will be warned in game and on Discord.`n`nA`nB"
+        Get-GdST 'Fermer l''application seulement' | Should Be 'Close the app only'
+        Get-GdST "Erreur (Actualisation backups):`nService Windows supprime." | Should Be "Error (Refreshing backups):`nWindows service removed."
+        Get-GdST 'Cluster 123 - dossier D:\cluster (joignable).' | Should Be 'Cluster 123 - folder D:\cluster (reachable).'
+        Get-GdST 'Joueurs en ligne: 4' | Should Be 'Players online: 4'
+        Get-GdST "Tu n'as pas encore de serveur dans GDS Jeux.`n`nChoisis le jeu, donne un nom a ton serveur et un dossier ou l'installer." |
+            Should Be "You don't have a server in GDS Jeux yet.`n`nPick the game, give your server a name and a folder to install it in."
+    }
+
     It 'en francais, les messages a trous restent identiques' {
         Initialize-GdSLanguage -Root $root -Language 'fr' | Out-Null
         Get-GdST "Le serveur 'Ark1' est de retour en ligne." | Should Be "Le serveur 'Ark1' est de retour en ligne."
