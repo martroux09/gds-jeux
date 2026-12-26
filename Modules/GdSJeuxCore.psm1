@@ -10831,11 +10831,17 @@ function Get-GdSAutoStartServerNames {
 
 function Get-GdSHelpLinks {
     <# Liens d'aide montres dans la fenetre (boutons "Guide" et "Nous joindre" du bandeau du haut).
-       Guide : la page docs\GUIDE.html (s'ouvre dans le navigateur), sinon docs\GUIDE.md.
+       Guide : la page docs\GUIDE.html (s'ouvre dans le navigateur), sinon docs\GUIDE.md ; avec la
+       langue English, le guide anglais (GUIDE.en.html, sinon GUIDE.en.md) s'il est la.
        Contact : le serveur Discord de GDS Jeux. #>
-    param([string]$Root = (Get-GdSRepoRoot))
-    $guide = Join-Path $Root 'docs\GUIDE.html'
-    if (-not (Test-Path -LiteralPath $guide)) { $guide = Join-Path $Root 'docs\GUIDE.md' }
+    param([string]$Root = (Get-GdSRepoRoot), [string]$Language = '')
+    if (-not $Language) { $Language = Get-GdSUiLanguage -Root $Root }
+    $names = if ($Language -eq 'en') { @('GUIDE.en.html', 'GUIDE.en.md', 'GUIDE.html', 'GUIDE.md') } else { @('GUIDE.html', 'GUIDE.md') }
+    $guide = Join-Path $Root ('docs\' + $names[-1])
+    foreach ($n in $names) {
+        $c = Join-Path $Root ('docs\' + $n)
+        if (Test-Path -LiteralPath $c) { $guide = $c; break }
+    }
     [PSCustomObject]@{
         GuidePath  = $guide
         GuideFound = (Test-Path -LiteralPath $guide)

@@ -422,6 +422,17 @@ Describe 'Boutons Guide et Nous joindre' {
         $links.ContactUrl | Should Be 'https://discord.gg/XmEFgNcSGw'
         (Get-Content -LiteralPath $links.GuidePath -Raw -Encoding UTF8) -match 'discord\.gg/XmEFgNcSGw' | Should Be $true
     }
+    It 'en anglais, ouvre le guide anglais (et le francais si l''anglais manque)' {
+        $links = Get-GdSHelpLinks -Language 'en'
+        $links.GuidePath -like '*GUIDE.en.html' | Should Be $true
+        $links.GuideFound | Should Be $true
+        (Get-GdSHelpLinks -Language 'fr').GuidePath -like '*GUIDE.html' | Should Be $true
+        $root = Join-Path ([System.IO.Path]::GetTempPath()) ("GdSJeuxAideEn_" + [guid]::NewGuid().ToString('N'))
+        New-Item -ItemType Directory -Path (Join-Path $root 'docs') -Force | Out-Null
+        '# Guide' | Set-Content -LiteralPath (Join-Path $root 'docs\GUIDE.md') -Encoding UTF8
+        (Get-GdSHelpLinks -Root $root -Language 'en').GuidePath -like '*GUIDE.md' | Should Be $true
+        Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue
+    }
     It 'sans page web, se rabat sur GUIDE.md' {
         $root = Join-Path ([System.IO.Path]::GetTempPath()) ("GdSJeuxAide_" + [guid]::NewGuid().ToString('N'))
         New-Item -ItemType Directory -Path (Join-Path $root 'docs') -Force | Out-Null

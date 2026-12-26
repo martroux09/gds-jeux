@@ -154,6 +154,15 @@ fenêtre noire.</p>
 Windows, lance GDS Jeux en administrateur (clic droit sur <strong>Launch
 GdS Jeux.bat</strong>, <strong>Exécuter en tant
 qu’administrateur</strong>).</p>
+<p><strong>Langue / Language</strong> : GDS Jeux est en français au
+départ. Pour tout passer en anglais, va dans l’onglet
+<strong>Parametres</strong>, groupe <strong>GDS Jeux</strong>, choisis
+<strong>English</strong> dans <strong>Langue / Language</strong>, puis
+ferme et relance GDS Jeux. Ce seul choix change tout : la fenêtre, les
+questions et les messages d’erreur, et les messages envoyés aux joueurs
+en jeu et sur Discord (annonces de redémarrage, sauvegardes, alertes).
+Les fichiers de configuration des jeux et les journaux ne changent
+pas.</p>
 <h2 id="créer-ton-premier-serveur">4. Créer ton premier serveur</h2>
 <p>GDS Jeux démarre vide. Au premier lancement, la fenêtre
 <strong>Nouveau serveur</strong> s’ouvre toute seule.</p>
@@ -171,6 +180,46 @@ selon le jeu et ta connexion. Si SteamCMD ne télécharge rien du premier
 coup, GDS Jeux recommence tout seul (jusqu’à 3 essais).</p>
 <p>Pour ajouter un autre serveur plus tard, clique sur le
 <strong>+</strong> dans la barre des onglets en haut.</p>
+<h3 id="passer-dun-autre-gestionnaire-à-gds-jeux">4.1 Passer d’un autre
+gestionnaire à GDS Jeux</h3>
+<p>Tu as déjà un serveur installé avec un autre gestionnaire (par
+exemple ASA Server Manager) ? GDS Jeux peut le reprendre dans son
+dossier actuel, sans tout réinstaller. Ton monde et tes réglages restent
+dans le dossier du serveur.</p>
+<ol type="1">
+<li><strong>Arrête le serveur</strong> dans l’ancien gestionnaire.</li>
+<li><strong>Coupe les automatismes de l’ancien gestionnaire</strong> :
+redémarrages planifiés, sauvegardes, mises à jour automatiques, et le
+service Windows ou la tâche planifiée qui démarre le serveur. Sinon, les
+deux gestionnaires se disputent le même serveur. Le plus simple : ferme
+l’ancien gestionnaire et ne le relance plus.</li>
+<li><strong>Fais une copie de sécurité</strong> du dossier du serveur
+ailleurs sur ton disque, ou au moins du dossier du monde
+(<code>ShooterGame\Saved</code> pour ARK, <code>Pal\Saved</code> pour
+Palworld).</li>
+<li>Dans GDS Jeux, clique sur le <strong>+</strong>, choisis le même jeu
+et, à <strong>Dossier d’installation du serveur</strong>, choisis le
+<strong>dossier actuel</strong> du serveur (pas un dossier vide). GDS
+Jeux passe SteamCMD sur ce dossier : il met le serveur à jour sans
+effacer ton monde.</li>
+<li><strong>Avant le premier démarrage</strong>, ouvre l’onglet
+<strong>Configuration</strong> et règle : la carte (ARK), le nom du
+serveur, le nombre de joueurs, les ports, les mots de passe et la liste
+des mods. À chaque démarrage, GDS Jeux donne ses propres valeurs au
+serveur pour le nom, le nombre de joueurs, les ports et (pour ARK) les
+mods actifs : sans réglage, ce sont celles de GDS Jeux, pas celles de
+l’ancien gestionnaire. Garde les mêmes ports qu’avant pour ne rien
+changer dans ton routeur. Tes autres réglages (fichiers
+<code>.ini</code>) restent tels quels.</li>
+<li>Démarre le serveur avec <strong>Demarrer</strong>, connecte-toi et
+vérifie que ton monde est là.</li>
+<li>Remets tes automatismes dans GDS Jeux : sauvegardes, redémarrage
+quotidien, anti-crash (section 10) et démarrage automatique (section
+11).</li>
+</ol>
+<p>Ces étapes suivent ce que fait GDS Jeux ; elles n’ont pas été
+essayées avec chaque gestionnaire. Garde ta copie de sécurité tant que
+tout n’est pas vérifié.</p>
 <h2 id="démarrer-et-arrêter-ton-serveur">5. Démarrer et arrêter ton
 serveur</h2>
 <p>Dans l’onglet <strong>Tableau de bord</strong> :</p>
@@ -527,6 +576,12 @@ connecte-toi avec le mot de passe du panneau.</p></li>
 <p>GDS Jeux démarre tout seul avec la machine. Chaque serveur de jeu
 tourne à part : redémarrer ou mettre à jour le panneau ne coupe jamais
 une partie en cours.</p>
+<p><strong>Langue / Language</strong></p>
+<p>Dans la page, <strong>Reglages</strong>, choisis
+<strong>English</strong> dans <strong>Langue / Language</strong>, puis
+<strong>Enregistrer</strong> : la page se recharge en anglais. Comme
+sous Windows, ce choix vaut aussi pour les messages envoyés aux joueurs
+et sur Discord.</p>
 <p><strong>Ton premier serveur</strong></p>
 <ol type="1">
 <li>Clique sur <strong>Creer un profil</strong>, choisis

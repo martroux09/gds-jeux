@@ -51,6 +51,12 @@ Ensuite, lance GDS Jeux avec le raccourci du bureau ou avec
 Conseil : pour les sauvegardes automatiques et le démarrage avec Windows, lance GDS Jeux en
 administrateur (clic droit sur **Launch GdS Jeux.bat**, **Exécuter en tant qu'administrateur**).
 
+**Langue / Language** : GDS Jeux est en français au départ. Pour tout passer en anglais, va dans
+l'onglet **Parametres**, groupe **GDS Jeux**, choisis **English** dans **Langue / Language**, puis
+ferme et relance GDS Jeux. Ce seul choix change tout : la fenêtre, les questions et les messages
+d'erreur, et les messages envoyés aux joueurs en jeu et sur Discord (annonces de redémarrage,
+sauvegardes, alertes). Les fichiers de configuration des jeux et les journaux ne changent pas.
+
 ## 4. Créer ton premier serveur
 
 GDS Jeux démarre vide. Au premier lancement, la fenêtre **Nouveau serveur** s'ouvre toute seule.
@@ -65,6 +71,36 @@ installation peut prendre de 5 à 30 minutes selon le jeu et ta connexion. Si St
 télécharge rien du premier coup, GDS Jeux recommence tout seul (jusqu'à 3 essais).
 
 Pour ajouter un autre serveur plus tard, clique sur le **+** dans la barre des onglets en haut.
+
+### 4.1 Passer d'un autre gestionnaire à GDS Jeux
+
+Tu as déjà un serveur installé avec un autre gestionnaire (par exemple ASA Server Manager) ?
+GDS Jeux peut le reprendre dans son dossier actuel, sans tout réinstaller. Ton monde et tes
+réglages restent dans le dossier du serveur.
+
+1. **Arrête le serveur** dans l'ancien gestionnaire.
+2. **Coupe les automatismes de l'ancien gestionnaire** : redémarrages planifiés, sauvegardes,
+   mises à jour automatiques, et le service Windows ou la tâche planifiée qui démarre le serveur.
+   Sinon, les deux gestionnaires se disputent le même serveur. Le plus simple : ferme l'ancien
+   gestionnaire et ne le relance plus.
+3. **Fais une copie de sécurité** du dossier du serveur ailleurs sur ton disque, ou au moins du
+   dossier du monde (`ShooterGame\Saved` pour ARK, `Pal\Saved` pour Palworld).
+4. Dans GDS Jeux, clique sur le **+**, choisis le même jeu et, à
+   **Dossier d'installation du serveur**, choisis le **dossier actuel** du serveur (pas un
+   dossier vide). GDS Jeux passe SteamCMD sur ce dossier : il met le serveur à jour sans effacer
+   ton monde.
+5. **Avant le premier démarrage**, ouvre l'onglet **Configuration** et règle : la carte (ARK), le
+   nom du serveur, le nombre de joueurs, les ports, les mots de passe et la liste des mods. À
+   chaque démarrage, GDS Jeux donne ses propres valeurs au serveur pour le nom, le nombre de
+   joueurs, les ports et (pour ARK) les mods actifs : sans réglage, ce sont celles de GDS Jeux, pas
+   celles de l'ancien gestionnaire. Garde les mêmes ports qu'avant pour ne rien changer dans ton
+   routeur. Tes autres réglages (fichiers `.ini`) restent tels quels.
+6. Démarre le serveur avec **Demarrer**, connecte-toi et vérifie que ton monde est là.
+7. Remets tes automatismes dans GDS Jeux : sauvegardes, redémarrage quotidien, anti-crash
+   (section 10) et démarrage automatique (section 11).
+
+Ces étapes suivent ce que fait GDS Jeux ; elles n'ont pas été essayées avec chaque gestionnaire.
+Garde ta copie de sécurité tant que tout n'est pas vérifié.
 
 ## 5. Démarrer et arrêter ton serveur
 
@@ -367,6 +403,12 @@ maison.
 
 GDS Jeux démarre tout seul avec la machine. Chaque serveur de jeu tourne à part : redémarrer ou
 mettre à jour le panneau ne coupe jamais une partie en cours.
+
+**Langue / Language**
+
+Dans la page, **Reglages**, choisis **English** dans **Langue / Language**, puis
+**Enregistrer** : la page se recharge en anglais. Comme sous Windows, ce choix vaut aussi pour les
+messages envoyés aux joueurs et sur Discord.
 
 **Ton premier serveur**
 
