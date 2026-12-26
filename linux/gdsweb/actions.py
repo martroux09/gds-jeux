@@ -164,7 +164,7 @@ def _install(p: dict, a, login: str, log, validate: bool) -> str:
         ensure_stopped(p, log)  # au cas ou un processus aurait ete relance entre-temps
         time.sleep(RETRY_DELAY)
         res = run(True)
-    msg = (f"Build {res['before'] or 'aucune'} -> {res['after']}" if res["changed"]
+    msg = (f"Build {res['before'] or i18n.t('aucune')} -> {res['after']}" if res["changed"]
            else f"Deja a jour (build {res['after']}).")
     log(msg)
     if a.id == "rust":

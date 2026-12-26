@@ -324,7 +324,7 @@ def get_profile(name: str):
     try:
         launch = process.describe(a.start_spec(p))
     except Exception as e:  # noqa: BLE001
-        launch = f"({e})"
+        launch = f"({i18n.t(str(e))})"
     return {
         "launch": launch,
         "profile": p,
