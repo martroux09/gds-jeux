@@ -53,7 +53,9 @@ foreach ($f in $forbidden) {
 foreach ($d in @('servers', 'servers_archive', 'backups', 'dev-sandbox', 'steamcmd', 'update-backups')) {
     if (Test-Path -LiteralPath (Join-Path $staging $d)) { throw "Le dossier $d ne doit pas etre dans le paquet." }
 }
-$stray = @(Get-ChildItem -LiteralPath $staging -Recurse -File -Include '*.log', '*.bak_*')
+# Filtre par nom (pas -Include) : avec -LiteralPath, Windows PowerShell 5.1 ignore -Include et
+# renvoyait TOUS les fichiers, ce qui faisait echouer chaque publication.
+$stray = @(Get-ChildItem -LiteralPath $staging -Recurse -File | Where-Object { $_.Name -like '*.log' -or $_.Name -like '*.bak_*' })
 if ($stray.Count -gt 0) {
     $list = ($stray | ForEach-Object { $_.FullName.Substring($staging.Length + 1) }) -join ', '
     throw "Des journaux ou des .bak_ se sont glisses dans le paquet : $list"
