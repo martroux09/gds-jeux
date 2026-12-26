@@ -14,6 +14,8 @@ messages Discord.
 | Rust | Fonctionnel, utilisé en production (RCON WebSocket, Oxide/uMod) |
 | Conan Exiles | Fonctionnel, utilisé en production |
 | Farming Simulator 25 | **Expérimental** |
+| Valheim | À venir (pas encore dans GDS Jeux) |
+| Minecraft | À venir (pas encore dans GDS Jeux) |
 
 ## Ton installation t'appartient
 
