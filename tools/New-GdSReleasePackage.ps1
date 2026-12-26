@@ -1,4 +1,4 @@
-#Requires -Version 5.1
+﻿#Requires -Version 5.1
 <#
   Fabrique le paquet a distribuer pour Windows : dist\GdSJeux-Windows-<version>.zip et son
   empreinte de controle dist\GdSJeux-Windows-<version>.zip.sha256 (utilisee par la mise a jour
@@ -53,7 +53,11 @@ foreach ($f in $forbidden) {
 foreach ($d in @('servers', 'servers_archive', 'backups', 'dev-sandbox', 'steamcmd', 'update-backups')) {
     if (Test-Path -LiteralPath (Join-Path $staging $d)) { throw "Le dossier $d ne doit pas etre dans le paquet." }
 }
-if (Get-ChildItem -LiteralPath $staging -Recurse -File -Include '*.log', '*.bak_*') { throw 'Des journaux ou des .bak_ se sont glisses dans le paquet.' }
+$stray = @(Get-ChildItem -LiteralPath $staging -Recurse -File -Include '*.log', '*.bak_*')
+if ($stray.Count -gt 0) {
+    $list = ($stray | ForEach-Object { $_.FullName.Substring($staging.Length + 1) }) -join ', '
+    throw "Des journaux ou des .bak_ se sont glisses dans le paquet : $list"
+}
 
 Compress-Archive -Path (Join-Path $staging '*') -DestinationPath $zip -CompressionLevel Optimal
 $hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()

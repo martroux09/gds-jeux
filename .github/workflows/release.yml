@@ -1,13 +1,21 @@
 name: Publier une version
 
 # Se declenche quand une etiquette de version est poussee (ex. v1.0.1). Verifie que l'etiquette
-# correspond au fichier VERSION, lance le lint + tous les tests, fabrique le zip Windows et son
-# empreinte SHA-256, puis cree la version sur la page "Releases" du depot. Les installations
+# correspond au fichier VERSION, fabrique le zip Windows et son empreinte SHA-256, lance le lint +
+# tous les tests, puis cree la version sur la page "Releases" du depot. Les installations
 # existantes la proposent ensuite a leur prochain demarrage.
+#
+# Lance a la main (onglet Actions, "Run workflow") : essai a blanc. Fabrique le zip Windows et
+# l'archive Linux et lance les tests, sans rien creer ni ajouter sur la page des versions.
+#
+# Le paquet est fabrique AVANT les tests, depuis le depot tout juste recupere, dans un dossier
+# hors du depot : les tests ecrivent des journaux de test, qui ne doivent jamais entrer dans le
+# zip (c'est ce qui faisait echouer la publication de v1.0.0, le 26 decembre 2026).
 
 on:
   push:
     tags: [ 'v*' ]
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -19,12 +27,17 @@ jobs:
       - uses: actions/checkout@v6
 
       - name: Verifier que l'etiquette correspond au fichier VERSION
+        if: github.event_name == 'push'
         shell: powershell
         run: |
           $version = (Get-Content VERSION -Raw).Trim()
           if ("v$version" -ne $env:GITHUB_REF_NAME) {
             throw "L'etiquette $($env:GITHUB_REF_NAME) ne correspond pas a VERSION ($version)."
           }
+
+      - name: Fabriquer le paquet Windows (avant les tests, hors du depot)
+        shell: powershell
+        run: .\tools\New-GdSReleasePackage.ps1 -OutputDir (Join-Path $env:RUNNER_TEMP 'paquet')
 
       - name: Installer les modules (Pester 3.4 epingle + PSScriptAnalyzer)
         shell: powershell
@@ -37,11 +50,8 @@ jobs:
         shell: powershell
         run: .\Run-Tests.ps1
 
-      - name: Fabriquer le paquet Windows
-        shell: powershell
-        run: .\tools\New-GdSReleasePackage.ps1
-
       - name: Creer la version sur GitHub
+        if: github.event_name == 'push'
         shell: powershell
         env:
           GH_TOKEN: ${{ github.token }}
@@ -52,7 +62,7 @@ jobs:
             Write-Host "La version $($env:GITHUB_REF_NAME) existe deja : rien a creer."
             exit 0
           }
-          $zip = Get-ChildItem dist -Filter 'GdSJeux-Windows-*.zip' | Select-Object -First 1
+          $zip = Get-ChildItem (Join-Path $env:RUNNER_TEMP 'paquet') -Filter 'GdSJeux-Windows-*.zip' | Select-Object -First 1
           gh release create $env:GITHUB_REF_NAME $zip.FullName "$($zip.FullName).sha256" --title "GDS Jeux $env:GITHUB_REF_NAME" --generate-notes
 
   linux:
@@ -64,9 +74,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          if [ "$GITHUB_EVENT_NAME" != "push" ]; then
+            arc="$(./tools/new-linux-package.sh "$RUNNER_TEMP/paquet" | tail -1)"
+            echo "Essai a blanc : $arc fabrique, rien n'est ajoute a la page des versions."
+            exit 0
+          fi
           if gh release view "$GITHUB_REF_NAME" --json assets --jq '.assets[].name' | grep -q '^GdSJeux-Linux-'; then
             echo "L'archive Linux est deja dans la version $GITHUB_REF_NAME : rien a ajouter."
             exit 0
           fi
-          arc="$(./tools/new-linux-package.sh | tail -1)"
+          arc="$(./tools/new-linux-package.sh "$RUNNER_TEMP/paquet" | tail -1)"
           gh release upload "$GITHUB_REF_NAME" "$arc" "$arc.sha256"
