@@ -891,5 +891,16 @@
   "{0} Ko": "{0} KB",
   "Exclu par GDS Jeux": "Kicked by GDS Jeux",
   "Banni par GDS Jeux": "Banned by GDS Jeux",
-  "aucune": "none"
+  "aucune": "none",
+  "ERREUR : ": "ERROR: ",
+  "- desactivee (onglet Configuration)": "- turned off (Configuration tab)",
+  "(par defaut)": "(default)",
+  "Commande...": "Command...",
+  "Delai d'arret propre (secondes)": "Clean stop delay (seconds)",
+  "EXPERIMENTAL ({0})": "EXPERIMENTAL ({0})",
+  "Note (optionnel)": "Note (optional)",
+  "Quantite par pile (stacks)": "Quantity per stack (stacks)",
+  "Telech.": "Downloads",
+  "Version installee (Steam)": "Installed version (Steam)",
+  "Temperature": "Temperature"
 }

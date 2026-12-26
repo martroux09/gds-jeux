@@ -573,7 +573,7 @@ function fillJobSelect() {
   const mine = Object.entries(S.watching).filter(([, w]) => w.profile === S.active).map(([id, w]) => ({ id: +id, label: w.label, status: w.status }));
   (S.detail.jobs || []).forEach((j) => { if (!mine.some((m) => m.id === j.id)) mine.push({ id: j.id, label: j.label, status: j.status }); });
   mine.sort((a, b) => b.id - a.id);
-  if (!mine.length) { sel.innerHTML = '<option>Aucune tache recente</option>'; $('#jobLog').textContent = 'Les installations, mises a jour, sauvegardes et redemarrages s\'affichent ici en direct.'; return; }
+  if (!mine.length) { sel.innerHTML = '<option>Aucune tache recente</option>'; $('#jobLog').textContent = T('Les installations, mises a jour, sauvegardes et redemarrages s\'affichent ici en direct.'); return; }
   if (!S.selectedJob || !mine.some((m) => m.id === S.selectedJob)) S.selectedJob = mine[0].id;
   const html = mine.map((m) => `<option value="${m.id}" ${m.id === S.selectedJob ? 'selected' : ''}>#${m.id} ${esc(m.label)} - ${m.status === 'running' ? 'en cours' : m.status === 'ok' ? 'termine' : 'erreur'}</option>`).join('');
   if (sel.dataset.html !== html) {
@@ -609,7 +609,7 @@ async function loadLog() {
   try {
     const d = await api('GET', `/api/profiles/${S.active}/log?lines=400&which=${S.logWhich}`);
     const follow = $('#logFollow')?.checked;
-    pre.innerHTML = d.lines.length ? colorize(d.lines) : `<span class="muted">(journal vide : ${esc(d.path)})</span>`;
+    pre.innerHTML = d.lines.length ? colorize(d.lines) : `<span class="muted">${esc(T(`(journal vide : ${d.path})`))}</span>`;
     if (follow) pre.scrollTop = pre.scrollHeight;
   } catch (_) { /* ignore */ }
 }
@@ -819,7 +819,7 @@ function renderIdMods(body, d) {
           <td class="actions">${ark ? `<button class="btn small" data-mop="${m.enabled ? 'disable' : 'enable'}" data-mid="${m.id}">${m.enabled ? 'Desactiver' : 'Activer'}</button>` : ''}<button class="btn small danger" data-mop="remove" data-mid="${m.id}">Retirer</button></td></tr>`).join('')}</tbody></table>` : '<p class="muted">Aucun mod.</p>'}</div>
       </div>
       ${ark ? `<div class="card"><div class="row"><h3 style="margin:0">API et plugins (AsaApi)</h3>
-          <span class="muted">${d.api.installed ? `Installee${d.api.version ? ' - ' + esc(d.api.version) : ''}${d.api.enabled ? '' : ' - desactivee (onglet Configuration)'}` : 'Non installee'}</span><span class="spacer"></span>
+          <span class="muted">${d.api.installed ? `<span>Installee</span><span data-notr>${d.api.version ? ' - ' + esc(d.api.version) : ''}</span>${d.api.enabled ? '' : ' <span>- desactivee (onglet Configuration)</span>'}` : 'Non installee'}</span><span class="spacer"></span>
           <button class="btn small" id="imApi" ${S.detail.installed ? '' : 'disabled'}>${d.api.installed ? 'Mettre a jour l\'API' : 'Installer l\'API'}</button>
           <label class="btn small ghost" style="margin:0">Ajouter un plugin (.zip)<input type="file" id="imUp" accept=".zip" hidden></label></div>
         <p class="hint">Serveur arrete requis. Les configurations et bases de donnees existantes sont conservees.</p>
@@ -1069,7 +1069,7 @@ function renderConsole(body) {
     S.consoleHistory.push(entry);
     if (S.consoleHistory.length > 100) S.consoleHistory.shift();
     paint();
-    try { const r = await api('POST', `/api/profiles/${S.active}/command`, { command: cmd }); entry.out = r.output || '(aucune sortie)'; } catch (e) { entry.out = 'ERREUR : ' + e.message; }
+    try { const r = await api('POST', `/api/profiles/${S.active}/command`, { command: cmd }); entry.out = r.output || T('(aucune sortie)'); } catch (e) { entry.out = T('ERREUR : ') + e.message; }
     paint();
   };
   $('#conForm').addEventListener('submit', (e) => { e.preventDefault(); const c = $('#conCmd').value.trim(); $('#conCmd').value = ''; send(c); });
