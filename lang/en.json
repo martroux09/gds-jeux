@@ -1334,5 +1334,9 @@
   "Arret du serveur...": "Stopping the server...",
   "Serveur et services arretes.": "Server and services stopped.",
   "Verification de l'archive (test CRC)...": "Checking the archive (CRC test)...",
-  "Suppression du dossier original...": "Deleting the original folder..."
+  "Suppression du dossier original...": "Deleting the original folder...",
+  "telechargement": "downloading",
+  "verification": "verifying",
+  "finalisation": "finalizing",
+  "preparation": "preparing"
 }
