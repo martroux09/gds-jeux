@@ -11,7 +11,7 @@ messages Discord.
 |---|---|
 | Palworld | Utilisé tous les jours en production |
 | ARK: Survival Ascended | Utilisé tous les jours en production (cluster, AsaApi, plugins) |
-| Rust | Fonctionnel (RCON WebSocket, Oxide/uMod), visibilité publique à valider chez toi |
+| Rust | Fonctionnel, utilisé en production (RCON WebSocket, Oxide/uMod) |
 | Conan Exiles | **Expérimental** |
 | Farming Simulator 25 | **Expérimental** |
 
