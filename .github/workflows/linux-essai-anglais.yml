@@ -5,6 +5,8 @@ name: Essai Linux en anglais
 
 on:
   workflow_dispatch:
+  push:
+    branches: [ anglais-etape3 ]
 
 permissions:
   contents: read
