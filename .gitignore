@@ -50,3 +50,6 @@ dist/
 
 # Partage du cluster ARK : etat local et mot de passe chiffre du compte reserve (jamais dans Git).
 cluster-share.json
+
+# Langue choisie pour la fenetre sur CET ordinateur (Parametres).
+ui-settings.json

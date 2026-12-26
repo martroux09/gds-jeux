@@ -9833,7 +9833,7 @@ function Test-GdSUpdateProtectedPath {
     param([Parameter(Mandatory)][string]$RelativePath)
     $rel = $RelativePath.Replace('/', '\').TrimStart('\')
     $lower = $rel.ToLowerInvariant()
-    $files = @('config.json', 'servers.json', 'update-settings.json', 'ark-cluster-discord.json', 'asaapi-cache-state.json', 'cluster-share.json')
+    $files = @('config.json', 'servers.json', 'update-settings.json', 'ark-cluster-discord.json', 'asaapi-cache-state.json', 'cluster-share.json', 'ui-settings.json')
     if ($files -contains $lower) { return $true }
     $dirs = @('servers\', 'servers_archive\', 'backups\', 'migration-backups\', 'firewall-backups\',
         'security-backups\', 'update-backups\', 'dev-sandbox\', 'steamcmd\', '.git\', '.deploy-key\')
@@ -10834,6 +10834,104 @@ function Install-GdSSteamCmd {
     }
     Set-GdSMachineSetting -Name SteamCmdPath -Value $exe
     return $exe
+}
+
+# ---------------------------------------------------------------- langue de l'interface
+# Le francais reste la langue de base : sans ui-settings.json, ou avec "Language": "fr", rien ne
+# change. En anglais, les textes de la fenetre sont traduits a l'affichage depuis lang\en.json
+# (texte francais exact -> texte anglais). Un texte absent du fichier reste en francais. Les
+# reperes que GDS Jeux relit lui-meme (journaux, .ini) ne passent jamais par ici.
+$script:GdSUiLanguages = @('fr', 'en')
+$script:GdSLangTable = $null
+
+function Get-GdSUiSettingsPath {
+    param([string]$Root = (Get-GdSRepoRoot))
+    Join-Path $Root 'ui-settings.json'
+}
+
+function Get-GdSUiLanguage {
+    <# 'fr' (defaut) ou 'en', lu dans ui-settings.json. Un fichier absent ou illisible = 'fr'. #>
+    param([string]$Root = (Get-GdSRepoRoot))
+    $path = Get-GdSUiSettingsPath -Root $Root
+    if (-not (Test-Path -LiteralPath $path)) { return 'fr' }
+    try {
+        $s = Get-Content -LiteralPath $path -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
+        $lang = [string]$s.Language
+        if ($script:GdSUiLanguages -contains $lang.ToLowerInvariant()) { return $lang.ToLowerInvariant() }
+    } catch { Write-Verbose "ui-settings.json illisible : francais par defaut ($($_.Exception.Message))" }
+    return 'fr'
+}
+
+function Set-GdSUiLanguage {
+    <# Enregistre la langue choisie dans ui-settings.json, en gardant les autres cles du fichier. #>
+    param(
+        [Parameter(Mandatory)][ValidateSet('fr', 'en')][string]$Language,
+        [string]$Root = (Get-GdSRepoRoot)
+    )
+    $path = Get-GdSUiSettingsPath -Root $Root
+    $data = [ordered]@{}
+    if (Test-Path -LiteralPath $path) {
+        try {
+            $old = Get-Content -LiteralPath $path -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
+            foreach ($p in $old.PSObject.Properties) { $data[$p.Name] = $p.Value }
+        } catch { Write-Verbose "ui-settings.json illisible : remplace ($($_.Exception.Message))" }
+    }
+    $data['Language'] = $Language
+    ([PSCustomObject]$data) | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $path -Encoding UTF8
+}
+
+function Initialize-GdSLanguage {
+    <# Charge la table de traduction de la langue choisie. En francais (ou si lang\<langue>.json
+       manque ou est illisible), la table reste vide et tout s'affiche en francais. #>
+    param(
+        [string]$Root = (Get-GdSRepoRoot),
+        [string]$Language = ''
+    )
+    if (-not $Language) { $Language = Get-GdSUiLanguage -Root $Root }
+    $script:GdSLangTable = $null
+    if ($Language -eq 'fr') { return 'fr' }
+    $file = Join-Path $Root "lang\$Language.json"
+    if (-not (Test-Path -LiteralPath $file)) { return 'fr' }
+    try {
+        $json = [System.IO.File]::ReadAllText($file, [System.Text.Encoding]::UTF8) | ConvertFrom-Json -ErrorAction Stop
+        $table = New-Object 'System.Collections.Generic.Dictionary[string,string]' ([StringComparer]::Ordinal)
+        foreach ($p in $json.PSObject.Properties) {
+            if ($p.Name -and $null -ne $p.Value -and -not $table.ContainsKey($p.Name)) { $table[$p.Name] = [string]$p.Value }
+        }
+        $script:GdSLangTable = $table
+        return $Language
+    } catch {
+        Write-Verbose "lang\$Language.json illisible : francais ($($_.Exception.Message))"
+        return 'fr'
+    }
+}
+
+function Get-GdST {
+    <# Texte de l'interface dans la langue choisie : la traduction si elle existe, sinon le texte
+       francais tel quel. #>
+    param([AllowEmptyString()][string]$Text)
+    if ($null -eq $script:GdSLangTable -or [string]::IsNullOrEmpty($Text)) { return $Text }
+    $t = $null
+    if ($script:GdSLangTable.TryGetValue($Text, [ref]$t)) { return $t }
+    return $Text
+}
+
+function Invoke-GdSLocalizeXaml {
+    <# Traduit en place les textes visibles d'un XAML (Content, Text, Header, ToolTip, Title)
+       avant son chargement. Les liaisons {Binding ...} et les noms ne sont jamais touches. #>
+    param([Parameter(Mandatory)][xml]$Xaml)
+    # Modifie le document en place et ne renvoie rien : renvoyer un XmlDocument depuis une
+    # fonction PowerShell le decouperait en noeuds.
+    if ($null -eq $script:GdSLangTable) { return }
+    foreach ($attrName in @('Content', 'Text', 'Header', 'ToolTip', 'Title')) {
+        foreach ($node in @($Xaml.SelectNodes("//*[@$attrName]"))) {
+            $v = $node.GetAttribute($attrName)
+            if ($v -and -not $v.StartsWith('{')) {
+                $t = Get-GdST $v
+                if ($t -ne $v) { $node.SetAttribute($attrName, $t) }
+            }
+        }
+    }
 }
 
 Export-ModuleMember -Function * -Variable *

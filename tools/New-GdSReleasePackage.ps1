@@ -29,7 +29,7 @@ if (Test-Path -LiteralPath $zip) { Remove-Item -LiteralPath $zip -Force }
 New-Item -ItemType Directory -Path $staging -Force | Out-Null
 
 $items = @(
-    'GdSJeux.ps1', 'Modules', 'assets', 'tools',
+    'GdSJeux.ps1', 'Modules', 'assets', 'tools', 'lang',
     'Launch GdS Jeux.bat', 'Launch GdS Jeux (silencieux).vbs',
     'config.json.example', 'servers.json.example', 'update.json', 'VERSION',
     'LICENSE', 'README.md', 'CHANGELOG.md', 'docs'
