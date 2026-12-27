@@ -114,9 +114,9 @@ try {
     }
 } catch { Write-Host "    pas de reponse brute : $($_.Exception.Message)" } finally { $udp.Close() }
 Write-Host "Ligne 'Game server connected' dans le journal : $([bool](Select-String -LiteralPath $logPath -Pattern 'Game server connected' -SimpleMatch -Quiet -ErrorAction SilentlyContinue))"
-Write-Host "Requete Steam (port $([int]$cfg.Port + 1)) : $(& $adapter.TestResponsive $cfg)"
+Write-Host "Repond (requete Steam ou journal) : $(& $adapter.TestResponsive $cfg)"
 Start-Sleep -Seconds 30
-Write-Host "Requete Steam 30 s plus tard : $(& $adapter.TestResponsive $cfg) (port $([int]$cfg.Port + 1)) / port de jeu $($cfg.Port) : $(Test-GdSUdpA2SInfoResponse -Port ([int]$cfg.Port))"
+Write-Host "Requete Steam seule 30 s plus tard : port $([int]$cfg.Port + 1) : $(Test-GdSUdpA2SInfoResponse -Port ([int]$cfg.Port + 1)) / port de jeu $($cfg.Port) : $(Test-GdSUdpA2SInfoResponse -Port ([int]$cfg.Port))"
 Get-NetUDPEndpoint -OwningProcess (@(Get-Process valheim_server -ErrorAction SilentlyContinue).Id) -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "    UDP ecoute : $($_.LocalAddress):$($_.LocalPort)" }
 Start-Sleep -Seconds 5
 $players = try { & $adapter.GetPlayerCount $cfg } catch { "inconnu ($($_.Exception.Message))" }

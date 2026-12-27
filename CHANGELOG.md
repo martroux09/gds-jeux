@@ -4,9 +4,9 @@
 
 - Nouveau jeu : **Valheim** (Windows et Linux). Serveur gratuit installé par SteamCMD, nom du
   monde, mot de passe, liste publique, multiplateforme, preset de difficulté ; arrêt propre par
-  Ctrl+C (le monde est sauvegardé) ; sauvegardes GDS Jeux du monde et des listes de bannis.
-- SteamCMD : un nouvel essai automatique quand la toute première installation répond « Missing
-  configuration ».
+  Ctrl+C (le monde est sauvegardé) ; sauvegardes et restauration du monde (format Valheim 1.0).
+- Version Linux : SteamCMD refait un essai quand la toute première installation répond « Missing
+  configuration » (la fenêtre Windows refaisait déjà jusqu'à 3 essais).
 
 ## 1.0.1
 

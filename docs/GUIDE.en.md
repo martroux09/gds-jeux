@@ -178,6 +178,7 @@ The Valheim server is free: GDS Jeux downloads it with SteamCMD, with no Steam a
 - **Stop**: **Stop** sends Valheim the same Ctrl+C as in its window: it saves the world, then
   stops.
 - Valheim has no remote console: the player list, kicking and in-game messages aren't available.
+  The player count stays "unknown" for a private server (it doesn't answer the Steam query).
   To ban someone, add their ID (Steam ID) to `saves\bannedlist.txt`; admins go in
   `saves\adminlist.txt`.
 

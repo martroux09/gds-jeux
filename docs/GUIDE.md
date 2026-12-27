@@ -181,7 +181,8 @@ Le serveur Valheim est gratuit : GDS Jeux le télécharge par SteamCMD, sans com
 - **Arrêt** : **Arreter** envoie à Valheim le même Ctrl+C que dans sa fenêtre : il sauvegarde le
   monde, puis s'arrête.
 - Valheim n'a pas de console à distance : la liste des joueurs, l'exclusion et les messages en jeu
-  ne sont pas offerts. Pour bannir quelqu'un, ajoute son identifiant (ID Steam) à
+  ne sont pas offerts. Le nombre de joueurs reste « inconnu » pour un serveur privé (il ne répond
+  pas à la requête Steam). Pour bannir quelqu'un, ajoute son identifiant (ID Steam) à
   `saves\bannedlist.txt` ; les administrateurs vont dans `saves\adminlist.txt`.
 
 ## 9. Changer de serveur
