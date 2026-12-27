@@ -93,15 +93,6 @@ function Invoke-SteamCmdWithRecovery {
     param([string]$InstallDir)
     $started = Get-Date
     $err = Invoke-SteamCmd -InstallDir $InstallDir
-    if ($err -and $err -match 'Missing configuration') {
-        # Vu a l'essai Valheim (2026-12-27, Windows neuf) : SteamCMD tout juste installe repond
-        # parfois "Missing configuration" a la premiere installation d'une app gratuite, puis
-        # reussit au lancement suivant (ses infos d'app sont alors chargees). Un seul nouvel essai.
-        Write-UpdateLog "SteamCMD : Missing configuration - nouvel essai dans 10 s."
-        Start-Sleep -Seconds 10
-        $started = Get-Date
-        $err = Invoke-SteamCmd -InstallDir $InstallDir
-    }
     if (-not $err -or -not (Test-OldManifestDenied -ErrorText $err -Since $started)) { return $err }
 
     $acf = Join-Path $InstallDir "steamapps\appmanifest_$AppId.acf"

@@ -49,9 +49,14 @@ $ports = @($allPorts | Where-Object { $_.Profile -eq $name } | ForEach-Object { 
 Write-Host "Ports recenses : $($ports -join ', ')"
 
 Step 'Installation (SteamCMD, app 896660)'
-$proc = Start-GdSServerUpdateFor -ServerName $name
-if (-not $proc.WaitForExit(45 * 60 * 1000)) { throw 'SteamCMD trop long (45 min).' }
+# Meme regle que la fenetre de GDS Jeux : sur un PC neuf, SteamCMD echoue souvent au tout premier
+# telechargement puis reussit au suivant - jusqu'a 3 essais en tout.
 $exe = Join-Path $serverDir 'valheim_server.exe'
+for ($attempt = 1; $attempt -le 3 -and -not (Test-Path -LiteralPath $exe); $attempt++) {
+    if ($attempt -gt 1) { Write-Host "Nouvel essai automatique $attempt sur 3 (comme la fenetre de GDS Jeux)" }
+    $proc = Start-GdSServerUpdateFor -ServerName $name
+    if (-not $proc.WaitForExit(45 * 60 * 1000)) { throw 'SteamCMD trop long (45 min).' }
+}
 if (-not (Test-Path -LiteralPath $exe)) {
     Show-LogTail (Get-GdSServerDataPathFor -ServerName $name -FileName 'update.log')
     throw "valheim_server.exe absent apres l'installation."
