@@ -1,6 +1,6 @@
 # Journal des versions
 
-## Prochaine version
+## 1.0.1
 
 - Tout GDS Jeux suit le choix « Langue / Language » : fenêtre, questions, erreurs, messages aux
   joueurs et sur Discord, listes ARK, panneau Linux et guides (anglais au complet).
@@ -12,6 +12,7 @@
   des messages Discord du cluster ARK et au nom du service Windows Palworld. Vide par défaut.
 - Un dossier GDS Jeux relié à Git se met à jour par son bouton, sans perte : il suit sa branche,
   avance seulement si rien ne peut être perdu, et refuse sans rien toucher sinon.
+- Le nom affiché est « GDS Jeux » partout (titre de la fenêtre, messages, raisons d'exclusion).
 
 ## 1.0.0 — première version publique
 
