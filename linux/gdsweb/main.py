@@ -14,7 +14,7 @@ from fastapi import Body, FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import access, actions, auth, backups, config, discord, i18n, ini, jobs, net, process, scheduler, store, update
+from . import access, actions, appearance, auth, backups, config, discord, i18n, ini, jobs, net, process, scheduler, store, update
 from .games import ADAPTERS, NotSupported, adapter
 from .games import rust as rust_mod
 from .games.ark import ids as mod_ids
@@ -239,7 +239,8 @@ def meta():
                       "windows": a.windows_platform,
                       "create_hint": a.create_hint, "console_help": a.console_help, "quick_commands": a.quick_commands})
     return {"version": config.VERSION, "games": games, "servers_root": str(config.SERVERS_ROOT),
-            "host": _host_stats(), "linux": config.IS_LINUX}
+            "host": _host_stats(), "linux": config.IS_LINUX, "appearance": appearance.current(store.load_settings()),
+            "backgrounds": appearance.background_choices()}
 
 
 def _brief(p: dict) -> dict:
@@ -909,7 +910,8 @@ def cancel_job(job_id: int):
 def get_settings():
     s = store.load_settings()
     return {"discord_webhook": s.get("discord_webhook", ""), "language": i18n.language(), "version": config.VERSION,
-            "data_dir": str(config.DATA_DIR), "servers_root": str(config.SERVERS_ROOT)}
+            "data_dir": str(config.DATA_DIR), "servers_root": str(config.SERVERS_ROOT),
+            "appearance": appearance.current(s), "backgrounds": appearance.background_choices()}
 
 
 @app.put("/api/settings")
@@ -921,6 +923,10 @@ def put_settings(body: dict = Body(...)):
         if body["language"] not in i18n.LANGUAGES:
             raise ValueError("Langue inconnue.")
         s["language"] = body["language"]
+    if "appearance" in body:
+        a = appearance.current(s)
+        a.update(appearance.check(body["appearance"]))
+        s["appearance"] = a
     store.save_settings(s)
     return {"ok": True}
 
