@@ -105,7 +105,7 @@ Describe 'Langue de la fenetre' {
         Initialize-GdSLanguage -Root $root -Language 'en' | Out-Null
         $missing = @()
         $adapters = & (Get-Module GdSJeuxCore) { $script:GameAdapters }
-        @($adapters.Keys).Count | Should Be 5
+        @($adapters.Keys).Count | Should Be 6
         foreach ($game in @($adapters.Keys)) {
             foreach ($f in @($adapters[$game].ConfigFields)) {
                 foreach ($t in @([string]$f.Label, [string]$f.Group, [string]$f.Description)) {

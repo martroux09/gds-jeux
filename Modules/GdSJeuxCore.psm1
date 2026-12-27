@@ -356,6 +356,54 @@ function New-GdSServerProfile {
             if ($key -in @('Port', 'QueryPort', 'RCONPort', 'MaxPlayers', 'Seed', 'WorldSize') -and $val) { $val = [int]$val }
             if ($template.PSObject.Properties[$key]) { $template.$key = $val } else { $template | Add-Member -NotePropertyName $key -NotePropertyValue $val }
         }
+    } elseif ($Game -eq 'Valheim') {
+        # Valheim : un seul port a regler (le jeu prend aussi Port+1 pour la liste Steam), donc
+        # des blocs de 10 a partir de 2456 (defaut officiel) - premier trou libre parmi les profils
+        # Valheim existants, jamais un simple compte (meme raison que Rust/ARK). Mot de passe
+        # genere (5 caracteres minimum exiges par le jeu ; un fragment aleatoire ne peut pas faire
+        # partie du nom du serveur). Pas de RCON ni d'API dans ce jeu.
+        $existingValheimPorts = @()
+        foreach ($e in ($registry.Servers | Where-Object { $_.Game -eq 'Valheim' })) {
+            $siblingPath = if ([System.IO.Path]::IsPathRooted($e.ConfigPath)) { $e.ConfigPath } else { Join-Path $PSScriptRoot "..\$($e.ConfigPath)" }
+            if (Test-Path -LiteralPath $siblingPath) {
+                try { $existingValheimPorts += (Get-Content -LiteralPath $siblingPath -Raw | ConvertFrom-Json).Port } catch {}
+            }
+        }
+        $portOffset = 0
+        while ($existingValheimPorts -contains (2456 + $portOffset)) { $portOffset += 10 }
+
+        $templatePath = Join-Path $PSScriptRoot '..\config.json'
+        $template = Get-Content -LiteralPath $templatePath -Raw | ConvertFrom-Json
+        foreach ($prop in @('SaveDataDir', 'SettingsIniPath', 'ModSettingsIniPath', 'ModsDir', 'LaunchArgs', 'CheatWatch', 'DamageWatch', 'SteamAppId')) {
+            if ($template.PSObject.Properties[$prop]) { $template.PSObject.Properties.Remove($prop) }
+        }
+        $template.ServerDir = $ServerDir
+        $template.BackupDir = ''
+        $template.SteamCmdPath = ''
+        $template | Add-Member -NotePropertyName ServerName -NotePropertyValue $Name
+        $template | Add-Member -NotePropertyName WorldName -NotePropertyValue $Name
+        $template | Add-Member -NotePropertyName ServerPassword -NotePropertyValue ([guid]::NewGuid().ToString('N').Substring(0, 10))
+        $template | Add-Member -NotePropertyName Public -NotePropertyValue $true
+        $template | Add-Member -NotePropertyName Crossplay -NotePropertyValue $false
+        $template | Add-Member -NotePropertyName Port -NotePropertyValue (2456 + $portOffset)
+        $template | Add-Member -NotePropertyName Preset -NotePropertyValue 'Normal'
+        $template | Add-Member -NotePropertyName SaveInterval -NotePropertyValue 1800
+        $template | Add-Member -NotePropertyName Backups -NotePropertyValue 4
+        $template | Add-Member -NotePropertyName ExtraArgs -NotePropertyValue @()
+        if ($template.PSObject.Properties['ServiceName']) {
+            $template.ServiceName = "GdSValheim_$Name"
+        } else {
+            $template | Add-Member -NotePropertyName ServiceName -NotePropertyValue "GdSValheim_$Name"
+        }
+
+        foreach ($key in $FieldValues.Keys) {
+            $val = $FieldValues[$key]
+            if ($key -in @('Port', 'SaveInterval', 'Backups') -and "$val" -ne '') { $val = [int]$val }
+            if ($key -in @('Public', 'Crossplay')) { $val = ConvertTo-GdSValheimBool $val }
+            if ($template.PSObject.Properties[$key]) { $template.$key = $val } else { $template | Add-Member -NotePropertyName $key -NotePropertyValue $val }
+        }
+        Assert-GdSValheimConfig -Cfg $template
+        if ($isSandbox) { $template.Public = $false }
     } elseif ($Game -eq 'FarmingSimulator25') {
         # Farming Simulator 25 est volontairement configure dans une branche separee :
         # installation payante via compte Steam/GIANTS, profil utilisateur distinct du dossier du
@@ -2117,6 +2165,222 @@ $script:GameAdapters = @{
         }
     }
 
+    Valheim = @{
+        <#
+          Serveur dedie Valheim (Iron Gate). Base sur le guide officiel "A Guide to Dedicated
+          Servers" (valheimgame.com, relu le 2026-12-27) et sur start_headless_server.bat livre avec
+          le serveur :
+            - SteamCMD anonyme, app 896660 (le serveur est gratuit, aucun compte requis).
+            - Arguments : -name -port -world -password -public -savedir -logFile -saveinterval
+              -backups -crossplay -preset. Le jeu utilise le port UDP choisi ET le suivant (Port+1 =
+              port de requete Steam) : il n'y a donc qu'un seul port a regler.
+            - Mot de passe : 5 caracteres minimum et jamais contenu dans le nom du serveur, sinon le
+              serveur refuse de demarrer (verifie ici avant le lancement).
+            - Arret propre : Ctrl+C dans la console du serveur (le monde est sauvegarde). Fermer la
+              fenetre ou tuer le processus perd ce qui n'est pas encore sauvegarde. Valheim n'a ni
+              RCON ni API : GDS Jeux envoie donc un vrai Ctrl+C (Send-GdSConsoleCtrlC) ; sous un
+              service NSSM, NSSM envoie lui-meme Ctrl+C a l'arret (delai allonge pour Valheim dans
+              Install-GdSWindowsService).
+            - Sauvegardes : -savedir est TOUJOURS passe (dossier "saves" sous ServerDir) pour que
+              le monde vive avec le serveur, et pas dans le profil Windows du compte qui le lance
+              (un service tourne sous un autre compte que l'utilisateur).
+            - Bannis/admins : adminlist.txt, bannedlist.txt, permittedlist.txt dans ce dossier, un
+              identifiant par ligne.
+        #>
+        ProcessNames = @('valheim_server.exe')
+        SteamAppId = '896660'
+
+        ReadyLogPattern = 'Game server connected'
+        ReadyFallbackToResponsive = $true
+
+        GetStartCommand = {
+            param($cfg)
+            Assert-GdSValheimConfig -Cfg $cfg
+            $exe = Join-Path $cfg.ServerDir 'valheim_server.exe'
+            $saveDir = Get-GdSValheimSaveDir -Cfg $cfg
+            if (-not (Test-Path -LiteralPath $saveDir)) { New-Item -ItemType Directory -Path $saveDir -Force | Out-Null }
+
+            # Equivalent de "set SteamAppId=892970" du .bat officiel : Steamworks lit aussi
+            # steam_appid.txt dans le dossier de travail, ce qui marche pareil en demarrage direct
+            # et en service NSSM (sans variable d'environnement a transmettre).
+            $appIdFile = Join-Path $cfg.ServerDir 'steam_appid.txt'
+            if ((Test-Path -LiteralPath $cfg.ServerDir) -and -not (Test-Path -LiteralPath $appIdFile)) {
+                Set-Content -LiteralPath $appIdFile -Value '892970' -Encoding ASCII
+            }
+
+            $argsList = New-Object System.Collections.Generic.List[string]
+            $argsList.Add('-nographics')
+            $argsList.Add('-batchmode')
+            $argsList.Add('-name'); $argsList.Add("`"$($cfg.ServerName)`"")
+            $argsList.Add('-port'); $argsList.Add([string]$cfg.Port)
+            $argsList.Add('-world'); $argsList.Add("`"$($cfg.WorldName)`"")
+            $argsList.Add('-password'); $argsList.Add("`"$($cfg.ServerPassword)`"")
+            $argsList.Add('-public'); $argsList.Add($(if (ConvertTo-GdSValheimBool $cfg.Public) { '1' } else { '0' }))
+            $argsList.Add('-savedir'); $argsList.Add("`"$saveDir`"")
+            $argsList.Add('-logFile'); $argsList.Add("`"$(Get-GdSValheimLogPath -Cfg $cfg)`"")
+            if ($cfg.SaveInterval) { $argsList.Add('-saveinterval'); $argsList.Add([string]$cfg.SaveInterval) }
+            if ($cfg.PSObject.Properties['Backups'] -and "$($cfg.Backups)" -ne '') { $argsList.Add('-backups'); $argsList.Add([string]$cfg.Backups) }
+            if ($cfg.Preset -and $cfg.Preset -ne 'Normal') { $argsList.Add('-preset'); $argsList.Add([string]$cfg.Preset) }
+            if (ConvertTo-GdSValheimBool $cfg.Crossplay) { $argsList.Add('-crossplay') }
+            foreach ($extra in @($cfg.ExtraArgs)) { if ($extra) { $argsList.Add([string]$extra) } }
+
+            [PSCustomObject]@{ Exe = $exe; Arguments = $argsList.ToArray(); WorkingDirectory = $cfg.ServerDir }
+        }
+
+        StopGraceful = {
+            <# Ctrl+C = arret propre officiel (le monde est sauvegarde avant de quitter). $false si
+               le Ctrl+C n'a pas pu etre envoye : l'appelant passe alors a l'arret du service (NSSM
+               envoie lui-meme Ctrl+C) ou du processus. #>
+            param($cfg, $waitSeconds, $message)
+            $proc = @(Get-GdSServerProcesses -ServerDir $cfg.ServerDir | Where-Object { $_.Name -eq 'valheim_server.exe' }) | Select-Object -First 1
+            if (-not $proc) { return $false }
+            Send-GdSConsoleCtrlC -ProcessId ([int]$proc.ProcessId)
+        }
+
+        TestResponsive = {
+            <# Le port de requete Steam est Port+1. Avec le mode multiplateforme (crossplay,
+               PlayFab), le serveur ne repond plus aux requetes Steam : on ne peut alors rien
+               verifier de plus que le processus lui-meme. #>
+            param($cfg)
+            if (ConvertTo-GdSValheimBool $cfg.Crossplay) { return $true }
+            if (-not $cfg.Port) { return $false }
+            Test-GdSUdpA2SInfoResponse -Port ([int]$cfg.Port + 1) -TimeoutMs 800
+        }
+
+        GetPlayerCount = {
+            param($cfg)
+            if (ConvertTo-GdSValheimBool $cfg.Crossplay) { return 0 }
+            $info = Get-GdSUdpA2SInfo -Port ([int]$cfg.Port + 1) -TimeoutMs 1500
+            if ($info) { return [int]$info.Players }
+            0
+        }
+
+        GetPlayers = {
+            <# Valheim n'expose aucune liste de joueurs a distance (ni RCON, ni API) : seul le nombre
+               de joueurs est connu (GetPlayerCount, requete Steam). #>
+            param($cfg)
+            @()
+        }
+
+        KickPlayer = {
+            <# Pas de commande distante : l'exclusion se fait en jeu (console F5, "kick"). #>
+            param($cfg, $userId, $message)
+            $false
+        }
+
+        BanPlayer = {
+            <# bannedlist.txt : un identifiant par ligne (ID Steam, ou "Plateforme_ID" en
+               multiplateforme, sensible a la casse selon le guide officiel). #>
+            param($cfg, $userId, $message)
+            try {
+                Add-GdSValheimListEntry -Cfg $cfg -List 'bannedlist.txt' -Id $userId
+                $true
+            } catch { $false }
+        }
+
+        GetBanList = {
+            param($cfg)
+            @(Get-GdSValheimListEntries -Cfg $cfg -List 'bannedlist.txt' | ForEach-Object {
+                [PSCustomObject]@{ Name = '(nom inconnu)'; PlayerId = $_ }
+            })
+        }
+
+        UnbanPlayer = {
+            param($cfg, $playerId)
+            try {
+                Remove-GdSValheimListEntry -Cfg $cfg -List 'bannedlist.txt' -Id $playerId
+                $true
+            } catch { $false }
+        }
+
+        SendIngameMessage = {
+            param($cfg, $message)
+            # Aucun moyen distant d'ecrire dans le chat Valheim - no-op silencieux, comme FS25.
+        }
+
+        ReadConfigValue = {
+            param($cfg, $key)
+            if ($cfg.PSObject.Properties[$key]) { [string]$cfg.$key } else { $null }
+        }
+
+        GetWorldSaveFiles = {
+            <# <savedir>\worlds_local\<Monde>.db (le monde) et <Monde>.fwl (ses meta-donnees : graine,
+               nom). Les deux sont necessaires pour recharger le monde. Les listes admins/bannis
+               vivent a la racine du savedir. #>
+            param($cfg)
+            $saveDir = Get-GdSValheimSaveDir -Cfg $cfg
+            $world = if ($cfg.WorldName) { [string]$cfg.WorldName } else { 'Dedicated' }
+            [PSCustomObject]@{
+                SourceDir         = (Join-Path $saveDir 'worlds_local')
+                MainFiles         = @("$world.db", "$world.fwl")
+                PlayerFilesDir    = $saveDir
+                PlayerFilesFilter = @('adminlist.txt', 'bannedlist.txt', 'permittedlist.txt')
+                PlayerFilesFlat   = $true
+            }
+        }
+
+        TestSaveFileValid = {
+            <# Format binaire propre a Valheim, sans en-tete magique documente : meme verification
+               "existe et non vide" que Rust/ARK. #>
+            param($path)
+            if (-not (Test-Path -LiteralPath $path)) { return $false }
+            (Get-Item -LiteralPath $path).Length -gt 0
+        }
+
+        ConfigFields = @(
+            @{Key='ServerName'; Label='Nom du serveur (liste des serveurs)'; Type='String'; Group='General'; Description='Nom affiche dans la liste des serveurs Valheim (-name).'}
+            @{Key='WorldName'; Label='Nom du monde'; Type='String'; Group='General'; Description='Monde a charger (-world). Un nom qui n''existe pas encore cree un NOUVEAU monde au prochain demarrage : ne pas le changer sur un serveur existant sans le vouloir.'}
+            @{Key='ServerPassword'; Label='Mot de passe du serveur'; Type='String'; Group='General'; Description='Mot de passe demande aux joueurs (-password) : 5 caracteres minimum, et il ne doit pas faire partie du nom du serveur, sinon Valheim refuse de demarrer.'}
+            @{Key='Public'; Label='Visible dans la liste publique'; Type='Bool'; Group='General'; Description='Coche : le serveur apparait dans la liste des serveurs de la communaute (-public 1). Decoche : on le rejoint seulement par son adresse IP.'}
+            @{Key='Port'; Label='Port de jeu (UDP, utilise aussi le port suivant)'; Type='Int'; Group='Reseau'; Description='Port UDP du serveur (-port, 2456 par defaut). Valheim utilise aussi le port suivant (Port+1) pour la liste Steam : ouvre les deux dans le pare-feu et le routeur.'}
+            @{Key='Crossplay'; Label='Multiplateforme (Xbox / Game Pass)'; Type='Bool'; Group='Reseau'; Description='Active le mode multiplateforme (-crossplay, service PlayFab) : les joueurs Xbox/Game Pass peuvent rejoindre et aucune redirection de port n''est necessaire. Le nombre de joueurs ne peut alors plus etre lu par GDS Jeux.'}
+            @{Key='Preset'; Label='Difficulte du monde (preset)'; Type='Enum'; Options=@('Normal','Casual','Easy','Hard','Hardcore','Immersive','Hammer'); Group='Monde'; Description='Preset officiel des modificateurs du monde (-preset). Normal = jeu de base.'}
+            @{Key='SaveInterval'; Label='Intervalle de sauvegarde du jeu (secondes)'; Type='Int'; Group='Monde'; Description='Frequence a laquelle Valheim sauvegarde lui-meme le monde (-saveinterval, 1800 par defaut = 30 minutes).'}
+            @{Key='Backups'; Label='Copies automatiques gardees par le jeu'; Type='Int'; Group='Monde'; Description='Nombre de copies automatiques du monde gardees par Valheim lui-meme (-backups, 4 par defaut). Independant des sauvegardes de GDS Jeux.'}
+            @{Key='ExtraArgs'; Label='Arguments de lancement supplementaires (un par ligne)'; Type='Multiline'; Group='Avance'; Description='Arguments ajoutes au lancement du serveur, un par ligne (ex. -modifier raids none).'}
+        )
+
+        ReadConfigFields = {
+            param($cfg)
+            $values = @{}
+            foreach ($key in @('ServerName', 'WorldName', 'ServerPassword', 'Port', 'Preset', 'SaveInterval', 'Backups')) {
+                $values[$key] = if ($cfg.PSObject.Properties[$key]) { [string]$cfg.$key } else { '' }
+            }
+            foreach ($key in @('Public', 'Crossplay')) {
+                $values[$key] = [string](ConvertTo-GdSValheimBool $(if ($cfg.PSObject.Properties[$key]) { $cfg.$key } else { $false }))
+            }
+            $values['ExtraArgs'] = if ($cfg.PSObject.Properties['ExtraArgs']) { @($cfg.ExtraArgs) -join "`n" } else { '' }
+            $values
+        }
+
+        WriteConfigFields = {
+            param($cfg, $values)
+            foreach ($key in $values.Keys) {
+                if ($key -eq 'ExtraArgs') { continue }
+                $val = $values[$key]
+                if ($key -in @('Port', 'SaveInterval', 'Backups')) {
+                    $val = if ("$val".Trim() -ne '') { [int]$val } else { $null }
+                } elseif ($key -in @('Public', 'Crossplay')) {
+                    $val = ConvertTo-GdSValheimBool $val
+                } else {
+                    $val = [string]$val
+                }
+                if ($cfg.PSObject.Properties[$key]) { $cfg.$key = $val } else { $cfg | Add-Member -NotePropertyName $key -NotePropertyValue $val }
+            }
+            if ($values.Contains('ExtraArgs')) {
+                $extraArray = @(($values['ExtraArgs'] -split "`r?`n") | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+                if ($cfg.PSObject.Properties['ExtraArgs']) { $cfg.ExtraArgs = $extraArray } else { $cfg | Add-Member -NotePropertyName ExtraArgs -NotePropertyValue $extraArray }
+            }
+            Assert-GdSValheimConfig -Cfg $cfg
+            Save-GdSConfig -Config $cfg
+        }
+
+        GetLogPath = {
+            param($cfg)
+            Get-GdSValheimLogPath -Cfg $cfg
+        }
+    }
+
     FarmingSimulator25 = @{
         <#
           Adaptateur PROVISOIRE, jamais teste contre un vrai serveur (aucune installation reelle
@@ -2374,7 +2638,7 @@ function Get-GdSKnownGameNames {
        categories de jeu meme avant la creation du premier profil, afin qu'un nouvel adaptateur
        comme ConanExiles soit visible dans le choix d'installation sans attendre un serveur deja
        existant. #>
-    $preferredOrder = @('Palworld', 'ArkAscended', 'FarmingSimulator25', 'ConanExiles', 'Rust')
+    $preferredOrder = @('Palworld', 'ArkAscended', 'FarmingSimulator25', 'ConanExiles', 'Rust', 'Valheim')
     $known = @($script:GameAdapters.Keys)
     $result = New-Object System.Collections.Generic.List[string]
     foreach ($game in $preferredOrder) {
@@ -3518,6 +3782,11 @@ function Install-GdSWindowsService {
         }
         & $script:NssmPath set (Get-GdSServiceName) Start SERVICE_AUTO_START | Out-Null
         & $script:NssmPath set (Get-GdSServiceName) AppExit Default Exit | Out-Null
+        if ((Get-GdSActiveGameName) -eq 'Valheim') {
+            # Valheim s'arrete proprement (et sauvegarde le monde) sur Ctrl+C : NSSM l'envoie en
+            # premier a l'arret du service, mais n'attend que 1,5 s par defaut avant de forcer.
+            & $script:NssmPath set (Get-GdSServiceName) AppStopMethodConsole 60000 | Out-Null
+        }
         $logDir = if ($isPalworld) { Join-Path $cfg.ServerDir 'Pal\Saved\Logs' } else { $cfg.ServerDir }
         & $script:NssmPath set (Get-GdSServiceName) AppStdout (Join-Path $logDir 'service_stdout.log') | Out-Null
         & $script:NssmPath set (Get-GdSServiceName) AppStderr (Join-Path $logDir 'service_stderr.log') | Out-Null
@@ -7507,6 +7776,191 @@ function Sync-GdSRustServerCfgFromConfig {
     }
 }
 
+function Get-GdSUdpA2SInfo {
+    <# Requete A2S_INFO (meme envoi que Test-GdSUdpA2SInfoResponse, challenge 0x41 compris) qui
+       LIT la reponse : nom, carte, nombre de joueurs et maximum. $null si pas de reponse ou
+       reponse dans un format inattendu. Utilise par Valheim (aucune autre source du nombre de
+       joueurs). #>
+    param(
+        [string]$ServerHost = '127.0.0.1',
+        [Parameter(Mandatory)][int]$Port,
+        [int]$TimeoutMs = 1500
+    )
+    $udp = New-Object System.Net.Sockets.UdpClient
+    $udp.Client.ReceiveTimeout = $TimeoutMs
+    try {
+        $endpoint = New-Object System.Net.IPEndPoint ([System.Net.IPAddress]::Parse($ServerHost)), $Port
+        $prefix = [byte[]](0xFF, 0xFF, 0xFF, 0xFF, 0x54)
+        $payload = [System.Text.Encoding]::ASCII.GetBytes("Source Engine Query`0")
+        $basePacket = New-Object byte[] ($prefix.Length + $payload.Length)
+        [Array]::Copy($prefix, 0, $basePacket, 0, $prefix.Length)
+        [Array]::Copy($payload, 0, $basePacket, $prefix.Length, $payload.Length)
+        $challenge = $null
+        for ($attempt = 0; $attempt -lt 2; $attempt++) {
+            $packet = $basePacket
+            if ($challenge) {
+                $packet = New-Object byte[] ($basePacket.Length + $challenge.Length)
+                [Array]::Copy($basePacket, 0, $packet, 0, $basePacket.Length)
+                [Array]::Copy($challenge, 0, $packet, $basePacket.Length, $challenge.Length)
+            }
+            [void]$udp.Send($packet, $packet.Length, $endpoint)
+            $remote = New-Object System.Net.IPEndPoint ([System.Net.IPAddress]::Any), 0
+            $response = $udp.Receive([ref]$remote)
+            if ($response.Length -ge 9 -and $response[4] -eq 0x41 -and -not $challenge) {
+                $challenge = New-Object byte[] 4
+                [Array]::Copy($response, 5, $challenge, 0, 4)
+                continue
+            }
+            return (ConvertFrom-GdSA2SInfoPacket -Bytes $response)
+        }
+        $null
+    } catch { $null } finally { $udp.Close() }
+}
+
+function ConvertFrom-GdSA2SInfoPacket {
+    <# Decode une reponse A2S_INFO (en-tete FF FF FF FF 'I') : protocole, nom, carte, dossier,
+       jeu (chaines terminees par 0), id (2 octets), joueurs, maximum. Fonction separee pour etre
+       testee sans reseau. #>
+    param([byte[]]$Bytes)
+    if (-not $Bytes -or $Bytes.Length -lt 6 -or $Bytes[4] -ne 0x49) { return $null }
+    $pos = 6
+    $strings = @()
+    for ($i = 0; $i -lt 4; $i++) {
+        $end = [Array]::IndexOf($Bytes, [byte]0, $pos)
+        if ($end -lt 0) { return $null }
+        $strings += [System.Text.Encoding]::UTF8.GetString($Bytes, $pos, $end - $pos)
+        $pos = $end + 1
+    }
+    if ($Bytes.Length -lt $pos + 4) { return $null }
+    [PSCustomObject]@{
+        Name       = $strings[0]
+        Map        = $strings[1]
+        Players    = [int]$Bytes[$pos + 2]
+        MaxPlayers = [int]$Bytes[$pos + 3]
+    }
+}
+
+function Send-GdSConsoleCtrlC {
+    <# Envoie un vrai Ctrl+C a la console d'un processus (arret propre officiel de Valheim : le
+       monde est sauvegarde avant de quitter). Fait dans un PowerShell a part, cache : s'attacher
+       a la console d'un autre processus demande de quitter la sienne, ce que GDS Jeux (ou une
+       tache planifiee) ne doit jamais faire. $true si le Ctrl+C a ete envoye. Ne marche pas sur un
+       processus d'une autre session (service NSSM) : NSSM envoie alors lui-meme Ctrl+C a l'arret
+       du service. #>
+    param([Parameter(Mandatory)][int]$ProcessId)
+    $script = @"
+`$sig = @'
+[DllImport("kernel32.dll", SetLastError=true)] public static extern bool AttachConsole(uint p);
+[DllImport("kernel32.dll", SetLastError=true)] public static extern bool FreeConsole();
+[DllImport("kernel32.dll", SetLastError=true)] public static extern bool SetConsoleCtrlHandler(System.IntPtr h, bool add);
+[DllImport("kernel32.dll", SetLastError=true)] public static extern bool GenerateConsoleCtrlEvent(uint e, uint g);
+'@
+`$k = Add-Type -MemberDefinition `$sig -Name GdSConsoleCtrl -Namespace GdSJeux -PassThru
+[void]`$k::FreeConsole()
+if (-not `$k::AttachConsole($ProcessId)) { exit 2 }
+[void]`$k::SetConsoleCtrlHandler([System.IntPtr]::Zero, `$true)
+if (-not `$k::GenerateConsoleCtrlEvent(0, 0)) { exit 3 }
+Start-Sleep -Milliseconds 500
+[void]`$k::FreeConsole()
+exit 0
+"@
+    $encoded = [Convert]::ToBase64String([System.Text.Encoding]::Unicode.GetBytes($script))
+    try {
+        $helper = Start-Process -FilePath 'powershell.exe' -ArgumentList @('-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', $encoded) -WindowStyle Hidden -PassThru -Wait -ErrorAction Stop
+        return ($helper.ExitCode -eq 0)
+    } catch {
+        return $false
+    }
+}
+
+function ConvertTo-GdSValheimBool {
+    <# Cases a cocher Valheim : la grille Configuration envoie 'True'/'False' (texte), config.json
+       garde un vrai booleen. #>
+    param($Value)
+    if ($Value -is [bool]) { return $Value }
+    if ($null -eq $Value) { return $false }
+    @('true', '1', 'yes', 'oui') -contains ([string]$Value).Trim().ToLowerInvariant()
+}
+
+function Get-GdSValheimSaveDir {
+    <# Dossier passe a -savedir : mondes (worlds_local\) et listes admins/bannis. Toujours sous
+       le dossier du serveur par defaut, jamais dans le profil Windows d'un compte. #>
+    param($Cfg)
+    if ($Cfg.PSObject.Properties['SaveDir'] -and $Cfg.SaveDir) { return [string]$Cfg.SaveDir }
+    Join-Path $Cfg.ServerDir 'saves'
+}
+
+function Get-GdSValheimLogPath {
+    param($Cfg)
+    Join-Path $Cfg.ServerDir 'valheim_server.log'
+}
+
+function Assert-GdSValheimConfig {
+    <# Regles du serveur Valheim verifiees AVANT le lancement, pour un message clair plutot qu'un
+       serveur qui s'arrete tout seul : nom et monde obligatoires, mot de passe de 5 caracteres
+       minimum qui ne fait pas partie du nom (regle du jeu), pas de guillemets (ils casseraient la
+       ligne de commande), port valide (le jeu prend aussi Port+1). #>
+    param($Cfg)
+    $name = [string]$Cfg.ServerName
+    $world = [string]$Cfg.WorldName
+    $password = [string]$Cfg.ServerPassword
+    if (-not $name.Trim()) { throw "Valheim : le nom du serveur est obligatoire." }
+    if (-not $world.Trim()) { throw "Valheim : le nom du monde est obligatoire." }
+    foreach ($text in @($name, $world, $password)) {
+        if ($text.Contains('"')) { throw "Valheim : le nom du serveur, le nom du monde et le mot de passe ne peuvent pas contenir de guillemets." }
+    }
+    if ($world -notmatch '^[\p{L}\p{N} _-]+$') {
+        throw "Valheim : le nom du monde ne peut contenir que des lettres, des chiffres, des espaces, des tirets ou des soulignes."
+    }
+    if ($password.Length -lt 5) { throw "Valheim : le mot de passe du serveur doit contenir au moins 5 caracteres." }
+    if ($name.IndexOf($password, [StringComparison]::OrdinalIgnoreCase) -ge 0) {
+        throw "Valheim : le mot de passe ne doit pas faire partie du nom du serveur (regle du jeu)."
+    }
+    $port = 0
+    if (-not [int]::TryParse([string]$Cfg.Port, [ref]$port) -or $port -lt 1 -or $port -gt 65534) {
+        throw "Valheim : port de jeu invalide (1 a 65534, le jeu utilise aussi le port suivant)."
+    }
+}
+
+function Get-GdSValheimListPath {
+    param($Cfg, [Parameter(Mandatory)][ValidateSet('adminlist.txt', 'bannedlist.txt', 'permittedlist.txt')][string]$List)
+    Join-Path (Get-GdSValheimSaveDir -Cfg $Cfg) $List
+}
+
+function Get-GdSValheimListEntries {
+    <# Identifiants d'une liste Valheim (une par ligne ; les lignes // sont des commentaires). #>
+    param($Cfg, [Parameter(Mandatory)][string]$List)
+    $path = Get-GdSValheimListPath -Cfg $Cfg -List $List
+    if (-not (Test-Path -LiteralPath $path)) { return @() }
+    @(Get-Content -LiteralPath $path -ErrorAction SilentlyContinue | ForEach-Object { $_.Trim() } | Where-Object { $_ -and -not $_.StartsWith('//') })
+}
+
+function Add-GdSValheimListEntry {
+    param($Cfg, [Parameter(Mandatory)][string]$List, [Parameter(Mandatory)][string]$Id)
+    $Id = $Id.Trim()
+    if ($Id -notmatch '^[A-Za-z0-9_]{3,64}$') { throw "Identifiant de joueur invalide." }
+    $path = Get-GdSValheimListPath -Cfg $Cfg -List $List
+    $dir = Split-Path -Parent $path
+    if (-not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
+    if (@(Get-GdSValheimListEntries -Cfg $Cfg -List $List) -ccontains $Id) { return }
+    # Sans BOM : Valheim lirait sinon un caractere invisible devant le premier identifiant.
+    $prefix = ''
+    if ((Test-Path -LiteralPath $path) -and (Get-Item -LiteralPath $path).Length -gt 0) {
+        $existing = [System.IO.File]::ReadAllText($path)
+        if (-not $existing.EndsWith("`n")) { $prefix = "`r`n" }
+    }
+    [System.IO.File]::AppendAllText($path, "$prefix$Id`r`n", (New-Object System.Text.UTF8Encoding($false)))
+}
+
+function Remove-GdSValheimListEntry {
+    param($Cfg, [Parameter(Mandatory)][string]$List, [Parameter(Mandatory)][string]$Id)
+    $path = Get-GdSValheimListPath -Cfg $Cfg -List $List
+    if (-not (Test-Path -LiteralPath $path)) { return }
+    $kept = @(Get-Content -LiteralPath $path -ErrorAction SilentlyContinue | Where-Object { $_.Trim() -cne $Id.Trim() })
+    $text = if ($kept.Count) { ($kept -join "`r`n") + "`r`n" } else { '' }
+    [System.IO.File]::WriteAllText($path, $text, (New-Object System.Text.UTF8Encoding($false)))
+}
+
 function Test-GdSUdpA2SInfoResponse {
     <# Sonde A2S_INFO minimale pour les ports query Steam. Certains serveurs recents peuvent repondre
        par un challenge (0x41), donc on gere aussi une seconde tentative avec le challenge fourni. #>
@@ -7706,6 +8160,15 @@ function Get-GdSAllKnownPorts {
             'FarmingSimulator25' {
                 Add-GdSPortResult -Profile $entry.Name -Game $entry.Game -Field 'Port' -Protocol 'UDP' -ConfigValue $cfg.Port -IniValue $null -Sandbox $isSandbox
                 Add-GdSPortResult -Profile $entry.Name -Game $entry.Game -Field 'WebPort' -Protocol 'TCP' -ConfigValue $cfg.WebPort -IniValue $null -Sandbox $isSandbox
+            }
+            'Valheim' {
+                # Valheim prend le port choisi ET le suivant (requete Steam) : les deux sont
+                # recenses pour que la detection de conflits voie aussi Port+1.
+                $vPort = if ($cfg.Port) { [int]$cfg.Port } else { $null }
+                Add-GdSPortResult -Profile $entry.Name -Game $entry.Game -Field 'Port' -Protocol 'UDP' -ConfigValue $vPort -IniValue $vPort -Sandbox $isSandbox
+                if ($vPort) {
+                    Add-GdSPortResult -Profile $entry.Name -Game $entry.Game -Field 'QueryPort' -Protocol 'UDP' -ConfigValue ($vPort + 1) -IniValue ($vPort + 1) -Sandbox $isSandbox
+                }
             }
             'Rust' {
                 # Pas de derive .ini possible a detecter ici : server.cfg n'est mirroir qu'a

@@ -369,3 +369,69 @@ def test_announces_summary_and_frozen_server(tmp_path, clean_data, monkeypatch):
     time.sleep(0.2)
     assert said == ["un", "deux", "un"]
     assert notes.count("Resume des sauvegardes") == 1 and "Serveur bloque" in notes and restarted == ["s1"]
+
+
+# ---------------------------------------------------------------- Valheim
+def test_valheim_creation_et_lancement(tmp_path):
+    from gdsweb.games.valheim import ValheimAdapter
+    a, p = make("valheim", tmp_path)
+    assert isinstance(a, ValheimAdapter) and a.steam_app_id == "896660"
+    f = p["fields"]
+    assert f["Port"] == 2456 and f["QueryPort"] == 2457 and len(f["ServerPassword"]) >= 5
+    assert f["ServerPassword"].lower() not in f["ServerName"].lower()
+    put(a.exe(p))
+    spec = a.start_spec(p)
+    line = " ".join(spec.args)
+    assert spec.exe.endswith("valheim_server.x86_64")
+    assert f"-name s1 -port 2456 -world s1 -password {f['ServerPassword']} -public 1" in line
+    assert f"-savedir {tmp_path / 's1' / 'saves'}" in line and "-crossplay" not in line
+    assert spec.env["SteamAppId"] == "892970" and spec.env["LD_LIBRARY_PATH"].endswith("linux64")
+    # un deuxieme serveur Valheim prend le bloc de ports suivant (Port et Port+1)
+    used = {2456, 2457}
+    assert a.default_fields("s2", used)["Port"] == 2466
+
+
+def test_valheim_regles_du_jeu(tmp_path):
+    a, p = make("valheim", tmp_path)
+    with pytest.raises(ValueError, match="au moins 5"):
+        a.write_fields(p, {"ServerPassword": "abc"})
+    with pytest.raises(ValueError, match="partie du nom"):
+        a.write_fields(p, {"ServerName": "Les Vikings", "ServerPassword": "vikings"})
+    with pytest.raises(ValueError, match="nom du monde"):
+        a.write_fields(p, {"WorldName": "../autre"})
+    with pytest.raises(ValueError, match="port de jeu"):
+        a.write_fields(p, {"Port": 65535})
+    a.write_fields(p, {"Port": 3000, "Public": False, "Crossplay": True, "Preset": "Hard", "ExtraArgs": "-modifier raids none"})
+    assert p["fields"]["QueryPort"] == 3001
+    put(a.exe(p))
+    line = " ".join(a.start_spec(p).args)
+    assert "-public 0" in line and "-crossplay" in line and "-preset Hard" in line
+    assert line.endswith("-modifier raids none")
+    assert a.player_count(p) is None  # multiplateforme : pas de requete Steam
+
+
+def test_valheim_bannis_et_sauvegarde(tmp_path):
+    a, p = make("valheim", tmp_path)
+    a.ban(p, "76561198000000001", "")
+    a.ban(p, "Steam_76561198000000002", "")
+    a.ban(p, "76561198000000001", "")
+    assert [b["id"] for b in a.banlist(p)] == ["76561198000000001", "Steam_76561198000000002"]
+    assert (a.save_dir(p) / "bannedlist.txt").read_bytes()[:1] == b"7"  # sans BOM
+    a.unban(p, "76561198000000001")
+    assert [b["id"] for b in a.banlist(p)] == ["Steam_76561198000000002"]
+    with pytest.raises(ValueError):
+        a.ban(p, "pas bon;", "")
+    world = a.save_dir(p) / "worlds_local"
+    put(world / "s1.db", "monde")
+    put(world / "s1.fwl", "meta")
+    srcs = {x.name for x in a.backup_sources(p)}
+    assert {"s1.db", "s1.fwl", "bannedlist.txt"} <= srcs
+    info = backups.create(p, a, log=quiet)
+    assert info
+
+
+def test_valheim_lecture_a2s():
+    from gdsweb.games.valheim import parse_a2s_players
+    pkt = b"\xff\xff\xff\xffI\x11Serveur\x00Monde\x00valheim\x00Valheim\x00\x00\x00\x03\x0a\x00"
+    assert parse_a2s_players(pkt) == 3
+    assert parse_a2s_players(b"\xff\xff\xff\xffA1234") is None

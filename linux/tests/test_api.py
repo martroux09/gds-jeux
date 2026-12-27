@@ -141,7 +141,7 @@ def test_internet_client_refused(client):
 def test_meta_and_static(client):
     login(client)
     m = client.get("/api/meta").json()
-    assert {g["id"] for g in m["games"]} == {"palworld", "ark", "conan", "rust", "fs25"}
+    assert {g["id"] for g in m["games"]} == {"palworld", "ark", "conan", "rust", "fs25", "valheim"}
     page = client.get("/").text
     assert "/static/app.js?v=" in page and "/static/style.css?v=" in page
     assert "/static/style.css?v=" in client.get("/login").text
