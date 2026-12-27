@@ -20,8 +20,8 @@ stay on your computer.
 
 You don't need to install SteamCMD yourself: GDS Jeux offers to download it for you.
 
-Supported games: **Palworld**, **ARK: Survival Ascended**, **Rust**. **Conan Exiles** and
-**Farming Simulator 25** are still experimental.
+Supported games: **Palworld**, **ARK: Survival Ascended**, **Rust**, **Valheim**. **Conan Exiles**
+and **Farming Simulator 25** are still experimental.
 
 ## 2. Install GDS Jeux
 
@@ -160,6 +160,26 @@ computer (the one from `ipconfig`).
 
 **Never** open the RCON or API ports to the Internet: GDS Jeux only uses them to talk to your
 server.
+
+### 8.1 Valheim
+
+The Valheim server is free: GDS Jeux downloads it with SteamCMD, with no Steam account.
+
+- **Password**: Valheim requires one of at least 5 characters that isn't part of the server name.
+  GDS Jeux makes one when the server is created; you change it in **Configuration**.
+- **World**: the **World name** field picks the world that loads. A name that doesn't exist yet
+  creates a new world at the next start. Worlds are kept in the server's `saves` folder.
+- **Ports**: Valheim uses the game port (2456 by default) **and the next one** (2457). Open both,
+  in UDP, in the firewall and the router (step 8).
+- **Connect**: in Valheim, **Join game**, then **Add server** with the address and the game port,
+  for example `192.168.1.50:2456`.
+- **Crossplay**: the **Crossplay (Xbox / Game Pass)** box lets Xbox and Game Pass players in, with
+  no port forwarding. GDS Jeux can then no longer read the player count.
+- **Stop**: **Stop** sends Valheim the same Ctrl+C as in its window: it saves the world, then
+  stops.
+- Valheim has no remote console: the player list, kicking and in-game messages aren't available.
+  To ban someone, add their ID (Steam ID) to `saves\bannedlist.txt`; admins go in
+  `saves\adminlist.txt`.
 
 ## 9. Switch servers
 
@@ -375,6 +395,7 @@ Ubuntu machine, and you open it in your browser from any computer in your home.
 |---|---|
 | Palworld | Native Linux server |
 | Rust | Native Linux server |
+| Valheim | Native Linux server |
 | ARK Ascended, Conan Exiles, Farming Simulator 25 | **Experimental, untested** (under Proton or Wine) |
 
 **Install**

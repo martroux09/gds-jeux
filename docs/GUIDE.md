@@ -18,8 +18,8 @@ réglages restent sur ton ordinateur.
 
 Tu n'as pas besoin d'installer SteamCMD toi-même : GDS Jeux te propose de le télécharger.
 
-Jeux pris en charge : **Palworld**, **ARK: Survival Ascended**, **Rust**. **Conan Exiles** et
-**Farming Simulator 25** sont encore à l'essai.
+Jeux pris en charge : **Palworld**, **ARK: Survival Ascended**, **Rust**, **Valheim**. **Conan
+Exiles** et **Farming Simulator 25** sont encore à l'essai.
 
 ## 2. Installer GDS Jeux
 
@@ -161,6 +161,28 @@ ordinateur serveur (celle de `ipconfig`).
 
 N'ouvre **jamais** les ports RCON ou API sur Internet : ils servent seulement à GDS Jeux pour
 parler à ton serveur.
+
+### 8.1 Valheim
+
+Le serveur Valheim est gratuit : GDS Jeux le télécharge par SteamCMD, sans compte Steam.
+
+- **Mot de passe** : Valheim en exige un d'au moins 5 caractères, qui ne fait pas partie du nom
+  du serveur. GDS Jeux en crée un à la création ; tu le changes dans **Configuration**.
+- **Monde** : le champ **Nom du monde** choisit le monde chargé. Un nom qui n'existe pas encore
+  crée un nouveau monde au prochain démarrage. Les mondes sont gardés dans le dossier `saves` du
+  serveur.
+- **Ports** : Valheim utilise le port de jeu (2456 par défaut) **et le suivant** (2457). Ouvre les
+  deux, en UDP, dans le pare-feu et le routeur (étape 8).
+- **Se connecter** : dans Valheim, **Rejoindre une partie**, puis **Ajouter un serveur** avec
+  l'adresse et le port de jeu, par exemple `192.168.1.50:2456`.
+- **Multiplateforme** : la case **Multiplateforme (Xbox / Game Pass)** laisse entrer les joueurs
+  Xbox et Game Pass, sans redirection de ports. GDS Jeux ne peut alors plus lire le nombre de
+  joueurs.
+- **Arrêt** : **Arreter** envoie à Valheim le même Ctrl+C que dans sa fenêtre : il sauvegarde le
+  monde, puis s'arrête.
+- Valheim n'a pas de console à distance : la liste des joueurs, l'exclusion et les messages en jeu
+  ne sont pas offerts. Pour bannir quelqu'un, ajoute son identifiant (ID Steam) à
+  `saves\bannedlist.txt` ; les administrateurs vont dans `saves\adminlist.txt`.
 
 ## 9. Changer de serveur
 
@@ -383,6 +405,7 @@ maison.
 |---|---|
 | Palworld | Serveur Linux natif |
 | Rust | Serveur Linux natif |
+| Valheim | Serveur Linux natif |
 | ARK Ascended, Conan Exiles, Farming Simulator 25 | **Expérimental, non testé** (sous Proton ou Wine) |
 
 **Installer**

@@ -1,7 +1,7 @@
 # AGENTS.md — GDS Jeux
 
 Application **WPF en PowerShell** qui gère les serveurs de jeu du host : **Palworld**, **ARK
-Ascended**, **Farming Simulator 25**, **Conan Exiles** et **Rust** (installation SteamCMD,
+Ascended**, **Farming Simulator 25**, **Conan Exiles**, **Rust** et **Valheim** (installation SteamCMD,
 configuration, démarrage/arrêt, backups, redémarrages planifiés, surveillance anti-crash,
 annonces, webhooks Discord, RCON/REST/WebSocket selon le jeu).
 
@@ -59,6 +59,10 @@ est **reconstruit dynamiquement par jeu** (`Build-GdSDynamicFields` / `Read-GdSD
   publique Steam : `server.queryport`/A2S et NAT doivent être validés séparément avant prod-ready.
 - **Conan/FS25** : adaptateurs avancés mais chemins réels encore à prouver sur serveur sandbox
   avant usage prod (marqués expérimentaux dans le README).
+- **Valheim** : pas de RCON ni d'API. Arret propre = Ctrl+C dans la console du serveur
+  (`Send-GdSConsoleCtrlC` ; sous NSSM, `AppStopMethodConsole` allonge a 60 s). `-savedir` toujours
+  passe (`<ServerDir>\saves`), mot de passe >= 5 caracteres et hors du nom du serveur, le jeu prend
+  `Port` ET `Port+1`. Essai reel : workflow « Essai Valheim » (Windows + Ubuntu jetables).
 - Assistant « Nouveau serveur » = **minimal** (Jeu + Nom + Dossier). Les réglages de jeu vivent
   uniquement dans l'onglet Configuration du profil. La création déclenche l'install SteamCMD
   (`Start-GdSServerUpdate`) ; `SteamCmdPath` (réglage machine) est hérité d'un autre profil du même

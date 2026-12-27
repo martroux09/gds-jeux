@@ -112,9 +112,9 @@ que tes amis jouent.</li>
 <p>Tu n’as pas besoin d’installer SteamCMD toi-même : GDS Jeux te
 propose de le télécharger.</p>
 <p>Jeux pris en charge : <strong>Palworld</strong>, <strong>ARK:
-Survival Ascended</strong>, <strong>Rust</strong>. <strong>Conan
-Exiles</strong> et <strong>Farming Simulator 25</strong> sont encore à
-l’essai.</p>
+Survival Ascended</strong>, <strong>Rust</strong>,
+<strong>Valheim</strong>. <strong>Conan Exiles</strong> et
+<strong>Farming Simulator 25</strong> sont encore à l’essai.</p>
 <h2 id="installer-gds-jeux">2. Installer GDS Jeux</h2>
 <ol type="1">
 <li>Télécharge le fichier <code>GdSJeux-Windows-x.y.z.zip</code> (la
@@ -283,6 +283,37 @@ de ports</strong> et redirige le même port, en UDP, vers l’adresse
 locale de ton ordinateur serveur (celle de <code>ipconfig</code>).</p>
 <p>N’ouvre <strong>jamais</strong> les ports RCON ou API sur Internet :
 ils servent seulement à GDS Jeux pour parler à ton serveur.</p>
+<h3 id="valheim">8.1 Valheim</h3>
+<p>Le serveur Valheim est gratuit : GDS Jeux le télécharge par SteamCMD,
+sans compte Steam.</p>
+<ul>
+<li><strong>Mot de passe</strong> : Valheim en exige un d’au moins 5
+caractères, qui ne fait pas partie du nom du serveur. GDS Jeux en crée
+un à la création ; tu le changes dans
+<strong>Configuration</strong>.</li>
+<li><strong>Monde</strong> : le champ <strong>Nom du monde</strong>
+choisit le monde chargé. Un nom qui n’existe pas encore crée un nouveau
+monde au prochain démarrage. Les mondes sont gardés dans le dossier
+<code>saves</code> du serveur.</li>
+<li><strong>Ports</strong> : Valheim utilise le port de jeu (2456 par
+défaut) <strong>et le suivant</strong> (2457). Ouvre les deux, en UDP,
+dans le pare-feu et le routeur (étape 8).</li>
+<li><strong>Se connecter</strong> : dans Valheim, <strong>Rejoindre une
+partie</strong>, puis <strong>Ajouter un serveur</strong> avec l’adresse
+et le port de jeu, par exemple <code>192.168.1.50:2456</code>.</li>
+<li><strong>Multiplateforme</strong> : la case <strong>Multiplateforme
+(Xbox / Game Pass)</strong> laisse entrer les joueurs Xbox et Game Pass,
+sans redirection de ports. GDS Jeux ne peut alors plus lire le nombre de
+joueurs.</li>
+<li><strong>Arrêt</strong> : <strong>Arreter</strong> envoie à Valheim
+le même Ctrl+C que dans sa fenêtre : il sauvegarde le monde, puis
+s’arrête.</li>
+<li>Valheim n’a pas de console à distance : la liste des joueurs,
+l’exclusion et les messages en jeu ne sont pas offerts. Pour bannir
+quelqu’un, ajoute son identifiant (ID Steam) à
+<code>saves\bannedlist.txt</code> ; les administrateurs vont dans
+<code>saves\adminlist.txt</code>.</li>
+</ul>
 <h2 id="changer-de-serveur">9. Changer de serveur</h2>
 <p>Chaque serveur a son propre onglet dans la barre du haut. Clique sur
 un onglet pour passer à ce serveur : chacun garde son propre dossier et
@@ -553,6 +584,10 @@ dans ton navigateur depuis n’importe quel ordinateur de ta maison.</p>
 <td>Serveur Linux natif</td>
 </tr>
 <tr class="odd">
+<td>Valheim</td>
+<td>Serveur Linux natif</td>
+</tr>
+<tr class="even">
 <td>ARK Ascended, Conan Exiles, Farming Simulator 25</td>
 <td><strong>Expérimental, non testé</strong> (sous Proton ou Wine)</td>
 </tr>

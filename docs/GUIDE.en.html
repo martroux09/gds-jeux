@@ -113,8 +113,9 @@ while your friends are playing.</li>
 <p>You don’t need to install SteamCMD yourself: GDS Jeux offers to
 download it for you.</p>
 <p>Supported games: <strong>Palworld</strong>, <strong>ARK: Survival
-Ascended</strong>, <strong>Rust</strong>. <strong>Conan Exiles</strong>
-and <strong>Farming Simulator 25</strong> are still experimental.</p>
+Ascended</strong>, <strong>Rust</strong>, <strong>Valheim</strong>.
+<strong>Conan Exiles</strong> and <strong>Farming Simulator 25</strong>
+are still experimental.</p>
 <h2 id="install-gds-jeux">2. Install GDS Jeux</h2>
 <ol type="1">
 <li>Download the file <code>GdSJeux-Windows-x.y.z.zip</code> (the latest
@@ -278,6 +279,34 @@ forward the same port, in UDP, to the local address of your server
 computer (the one from <code>ipconfig</code>).</p>
 <p><strong>Never</strong> open the RCON or API ports to the Internet:
 GDS Jeux only uses them to talk to your server.</p>
+<h3 id="valheim">8.1 Valheim</h3>
+<p>The Valheim server is free: GDS Jeux downloads it with SteamCMD, with
+no Steam account.</p>
+<ul>
+<li><strong>Password</strong>: Valheim requires one of at least 5
+characters that isn’t part of the server name. GDS Jeux makes one when
+the server is created; you change it in
+<strong>Configuration</strong>.</li>
+<li><strong>World</strong>: the <strong>World name</strong> field picks
+the world that loads. A name that doesn’t exist yet creates a new world
+at the next start. Worlds are kept in the server’s <code>saves</code>
+folder.</li>
+<li><strong>Ports</strong>: Valheim uses the game port (2456 by default)
+<strong>and the next one</strong> (2457). Open both, in UDP, in the
+firewall and the router (step 8).</li>
+<li><strong>Connect</strong>: in Valheim, <strong>Join game</strong>,
+then <strong>Add server</strong> with the address and the game port, for
+example <code>192.168.1.50:2456</code>.</li>
+<li><strong>Crossplay</strong>: the <strong>Crossplay (Xbox / Game
+Pass)</strong> box lets Xbox and Game Pass players in, with no port
+forwarding. GDS Jeux can then no longer read the player count.</li>
+<li><strong>Stop</strong>: <strong>Stop</strong> sends Valheim the same
+Ctrl+C as in its window: it saves the world, then stops.</li>
+<li>Valheim has no remote console: the player list, kicking and in-game
+messages aren’t available. To ban someone, add their ID (Steam ID) to
+<code>saves\bannedlist.txt</code>; admins go in
+<code>saves\adminlist.txt</code>.</li>
+</ul>
 <h2 id="switch-servers">9. Switch servers</h2>
 <p>Each server has its own tab in the bar at the top. Click a tab to
 switch to that server: each one keeps its own folder and its own
@@ -529,6 +558,10 @@ browser from any computer in your home.</p>
 <td>Native Linux server</td>
 </tr>
 <tr class="odd">
+<td>Valheim</td>
+<td>Native Linux server</td>
+</tr>
+<tr class="even">
 <td>ARK Ascended, Conan Exiles, Farming Simulator 25</td>
 <td><strong>Experimental, untested</strong> (under Proton or Wine)</td>
 </tr>

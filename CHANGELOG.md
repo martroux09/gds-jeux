@@ -1,5 +1,13 @@
 # Journal des versions
 
+## Prochaine version (pas encore publiée)
+
+- Nouveau jeu : **Valheim** (Windows et Linux). Serveur gratuit installé par SteamCMD, nom du
+  monde, mot de passe, liste publique, multiplateforme, preset de difficulté ; arrêt propre par
+  Ctrl+C (le monde est sauvegardé) ; sauvegardes GDS Jeux du monde et des listes de bannis.
+- SteamCMD : un nouvel essai automatique quand la toute première installation répond « Missing
+  configuration ».
+
 ## 1.0.1
 
 - Tout GDS Jeux suit le choix « Langue / Language » : fenêtre, questions, erreurs, messages aux
