@@ -214,7 +214,8 @@ Describe 'GdSJeuxCore - adaptateur Valheim (2026-12-27)' {
             Mock -CommandName Get-GdSConfigFor -ModuleName GdSJeuxCore -MockWith {
                 [PSCustomObject]@{ Config = [PSCustomObject]@{ ServerDir = 'C:\V1'; Port = 2456 }; Entry = $null }
             }
-            $ports = @(Get-GdSAllKnownPorts | Where-Object { $_.Profile -eq 'V1' })
+            $all = Get-GdSAllKnownPorts
+            $ports = @($all | Where-Object { $_.Profile -eq 'V1' })
             ($ports | ForEach-Object { "$($_.Field)=$($_.ConfigValue)/$($_.Protocol)" }) -join ',' | Should Be 'Port=2456/UDP,QueryPort=2457/UDP'
         }
     }

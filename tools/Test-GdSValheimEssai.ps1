@@ -44,7 +44,8 @@ $cfg.BackupDir = Join-Path $WorkRoot 'sauvegardes'
 Save-GdSConfigFor -ServerName $name -Config $cfg
 Write-Host "Port $($cfg.Port), monde $($cfg.WorldName), public $($cfg.Public), sandbox $($cfg.Sandbox), mot de passe de $(([string]$cfg.ServerPassword).Length) caracteres"
 if ($cfg.Public) { throw 'Un serveur dev-sandbox doit rester prive (-public 0).' }
-$ports = @(Get-GdSAllKnownPorts | Where-Object { $_.Profile -eq $name } | ForEach-Object { "$($_.Field)=$($_.ConfigValue)" })
+$allPorts = Get-GdSAllKnownPorts
+$ports = @($allPorts | Where-Object { $_.Profile -eq $name } | ForEach-Object { "$($_.Field)=$($_.ConfigValue)" })
 Write-Host "Ports recenses : $($ports -join ', ')"
 
 Step 'Installation (SteamCMD, app 896660)'

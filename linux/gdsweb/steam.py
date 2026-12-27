@@ -118,6 +118,12 @@ def app_update(app_id: str, install_dir: str | Path, log: Log, login: str = "ano
             return a
 
         code, out = _run_steamcmd(build_args(validate), log)
+        if "Missing configuration" in out:
+            # SteamCMD tout juste installe repond parfois ainsi a la premiere installation d'une
+            # app gratuite, puis reussit au lancement suivant (vu a l'essai Valheim sous Windows).
+            log("SteamCMD : Missing configuration - nouvel essai dans 10 s.")
+            time.sleep(10)
+            code, out = _run_steamcmd(build_args(validate), log)
         if re.search(r"state is 0x6", out) and not validate:
             manifest = install_dir / "steamapps" / f"appmanifest_{app_id}.acf"
             if manifest.exists():
