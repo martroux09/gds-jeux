@@ -121,6 +121,104 @@ Describe 'GdSJeuxCore - Get-GdSBackupsUncached -PreviousRows' {
     Remove-Item -LiteralPath $global:TabPerfTestRoot -Recurse -Force -ErrorAction SilentlyContinue
 }
 
+Describe 'GdSJeuxCore - portee de rafraichissement UI (Enter/Exit-GdSRefreshScope, 2026-12-16)' {
+
+    # Vrai config.json dans un dossier temporaire jetable ; la resolution du serveur actif est
+    # mockee : aucun vrai servers.json ni vrai profil n'est lu ou ecrit.
+    $global:ScopeTestDir = Join-Path ([System.IO.Path]::GetTempPath()) ("GdSScopeTests_" + [guid]::NewGuid().ToString('N'))
+    New-Item -ItemType Directory -Path $global:ScopeTestDir -Force | Out-Null
+    $global:ScopeTestCfg = Join-Path $global:ScopeTestDir 'config.json'
+
+    Mock -CommandName Get-GdSActiveServerConfigPath -ModuleName GdSJeuxCore -MockWith { $global:ScopeTestCfg }
+    Mock -CommandName Get-GdSActiveServerName -ModuleName GdSJeuxCore -MockWith { 'ProfilPorteeTest' }
+
+    It "hors portee : relit le fichier a chaque appel (comportement inchange)" {
+        Set-Content -LiteralPath $global:ScopeTestCfg -Value '{"Nom":"un"}' -Encoding utf8
+        (Get-GdSConfig).Nom | Should Be 'un'
+        Set-Content -LiteralPath $global:ScopeTestCfg -Value '{"Nom":"deux"}' -Encoding utf8
+        (Get-GdSConfig).Nom | Should Be 'deux'
+        Assert-MockCalled -CommandName Get-GdSActiveServerConfigPath -ModuleName GdSJeuxCore -Exactly -Times 2 -Scope It
+    }
+
+    It "en portee : chemin resolu une seule fois, objet neuf a chaque appel, relu apres la sortie" {
+        Set-Content -LiteralPath $global:ScopeTestCfg -Value '{"Nom":"un"}' -Encoding utf8
+        Enter-GdSRefreshScope
+        try {
+            $a = Get-GdSConfig
+            $a.Nom = 'modifie en memoire'
+            (Get-GdSConfig).Nom | Should Be 'un'
+            Set-Content -LiteralPath $global:ScopeTestCfg -Value '{"Nom":"change sur disque"}' -Encoding utf8
+            (Get-GdSConfig).Nom | Should Be 'un'
+        } finally {
+            Exit-GdSRefreshScope
+        }
+        Assert-MockCalled -CommandName Get-GdSActiveServerConfigPath -ModuleName GdSJeuxCore -Exactly -Times 1 -Scope It
+        (Get-GdSConfig).Nom | Should Be 'change sur disque'
+    }
+
+    It "en portee : Save-GdSConfig invalide le texte garde" {
+        Set-Content -LiteralPath $global:ScopeTestCfg -Value '{"Nom":"un"}' -Encoding utf8
+        Enter-GdSRefreshScope
+        try {
+            $cfg = Get-GdSConfig
+            $cfg.Nom = 'enregistre'
+            Save-GdSConfig -Config $cfg
+            (Get-GdSConfig).Nom | Should Be 'enregistre'
+        } finally {
+            Exit-GdSRefreshScope
+        }
+    }
+
+    It "portees imbriquees : le cache vit jusqu'a la sortie de la plus externe" {
+        Enter-GdSRefreshScope
+        Enter-GdSRefreshScope
+        Exit-GdSRefreshScope
+        $depth = InModuleScope GdSJeuxCore { $script:GdSRefreshScopeDepth }
+        Exit-GdSRefreshScope
+        $depth | Should Be 1
+        InModuleScope GdSJeuxCore { $script:GdSRefreshScopeDepth } | Should Be 0
+        # Une sortie de trop ne rend jamais la profondeur negative.
+        Exit-GdSRefreshScope
+        InModuleScope GdSJeuxCore { $script:GdSRefreshScopeDepth } | Should Be 0
+    }
+
+    It "liste des processus : reutilisee en portee au-dela de 500 ms, fraiche apres Clear ou hors portee" {
+        Mock -CommandName Get-CimInstance -ModuleName GdSJeuxCore -MockWith { [PSCustomObject]@{ Name = 'x.exe'; ExecutablePath = 'C:\x\x.exe' } }
+        $calls = InModuleScope GdSJeuxCore {
+            $script:ProcessSnapshotCache = $null
+            Enter-GdSRefreshScope
+            try {
+                $script:GdSRefreshScopeStartedAt = (Get-Date).AddSeconds(-10)
+                $null = Get-GdSAllProcessesSnapshot                         # 1 : premiere lecture
+                $script:ProcessSnapshotCacheTime = (Get-Date).AddSeconds(-2)
+                $null = Get-GdSAllProcessesSnapshot                         # reutilisee (portee)
+                Clear-GdSProcessSnapshotCache
+                $null = Get-GdSAllProcessesSnapshot                         # 2 : Clear force du frais
+            } finally {
+                Exit-GdSRefreshScope
+            }
+            $script:ProcessSnapshotCacheTime = (Get-Date).AddSeconds(-2)
+            $null = Get-GdSAllProcessesSnapshot                             # 3 : hors portee, > 500 ms
+            $script:ProcessSnapshotCache = $null
+        }
+        Assert-MockCalled -CommandName Get-CimInstance -ModuleName GdSJeuxCore -Exactly -Times 3 -Scope It
+    }
+
+    It "liste des processus : un instantane anterieur a l'ouverture de la portee n'est pas reutilise" {
+        Mock -CommandName Get-CimInstance -ModuleName GdSJeuxCore -MockWith { [PSCustomObject]@{ Name = 'x.exe'; ExecutablePath = 'C:\x\x.exe' } }
+        InModuleScope GdSJeuxCore {
+            $script:ProcessSnapshotCache = @([PSCustomObject]@{ Name = 'ancien.exe' })
+            $script:ProcessSnapshotCacheTime = (Get-Date).AddSeconds(-5)
+            Enter-GdSRefreshScope
+            try { $null = Get-GdSAllProcessesSnapshot } finally { Exit-GdSRefreshScope }
+            $script:ProcessSnapshotCache = $null
+        }
+        Assert-MockCalled -CommandName Get-CimInstance -ModuleName GdSJeuxCore -Exactly -Times 1 -Scope It
+    }
+
+    Remove-Item -LiteralPath $global:ScopeTestDir -Recurse -Force -ErrorAction SilentlyContinue
+}
+
 Describe 'GdSJeuxCore - Read-GdSJsonFileCached' {
 
     $global:TabPerfJsonDir = Join-Path ([System.IO.Path]::GetTempPath()) ("GdSJsonCacheTests_" + [guid]::NewGuid().ToString('N'))

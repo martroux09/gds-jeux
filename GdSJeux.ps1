@@ -241,9 +241,15 @@ if ($script:GdSModuleLoaded) {
         $update = Test-GdSUpdateAvailable
         if ($update) {
             Hide-GdSSplash
-            $question = "Une nouvelle version de GDS Jeux est disponible : $($update.Version) (tu as la version $(Get-GdSInstalledVersion)).`n`n" +
-                "Tes reglages, tes serveurs et tes sauvegardes ne sont pas touches, et les anciens fichiers du programme sont gardes dans le dossier update-backups.`n`n" +
-                "Installer la mise a jour maintenant ?"
+            if ($update.PSObject.Properties['Kind'] -and $update.Kind -eq 'Git') {
+                $question = "Une nouvelle version de GDS Jeux est disponible sur GitHub : $($update.Version).`n`n" +
+                    "Tes reglages, tes serveurs et tes sauvegardes ne sont pas touches. La mise a jour avance seulement si rien ne peut etre perdu ; sinon elle ne touche a rien.`n`n" +
+                    "Installer la mise a jour maintenant ?"
+            } else {
+                $question = "Une nouvelle version de GDS Jeux est disponible : $($update.Version) (tu as la version $(Get-GdSInstalledVersion)).`n`n" +
+                    "Tes reglages, tes serveurs et tes sauvegardes ne sont pas touches, et les anciens fichiers du programme sont gardes dans le dossier update-backups.`n`n" +
+                    "Installer la mise a jour maintenant ?"
+            }
             $answer = $script:GdSMsgBox.Show($question, 'GDS Jeux - mise a jour', 'YesNo', 'Question')
             if ($answer -eq 'Yes') {
                 $result = Invoke-GdSSelfUpdate -Release $update
@@ -1476,6 +1482,8 @@ try { $script:GdSUiLanguage = Initialize-GdSLanguage -Root $PSScriptRoot } catch
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Name="AppVersionText" Width="210" VerticalAlignment="Center"/>
                                     <Button Name="BtnUpdateApp" Content="Mettre a jour GDS Jeux" Padding="10,4"/>
+                                    <Button Name="BtnExportSettings" Content="Exporter les reglages" Padding="10,4" Margin="8,0,0,0"
+                                            ToolTip="Copie tes reglages (config.json, servers.json, reglages de chaque serveur, Discord du cluster) dans un fichier .zip. Rien n'est modifie."/>
                                 </StackPanel>
                                 <TextBlock Name="AppUpdateStatusText" Foreground="#9db3a4" TextWrapping="Wrap" Margin="0,6,0,0"/>
                                 <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
@@ -2108,6 +2116,7 @@ $UpdateStatusText              = Get-Ctrl 'UpdateStatusText'
 $UpdateProgressBar             = Get-Ctrl 'UpdateProgressBar'
 $AppVersionText                = Get-Ctrl 'AppVersionText'
 $BtnUpdateApp                  = Get-Ctrl 'BtnUpdateApp'
+$BtnExportSettings             = Get-Ctrl 'BtnExportSettings'
 $CmbUiLanguage                 = Get-Ctrl 'CmbUiLanguage'
 $UiLanguageStatusText          = Get-Ctrl 'UiLanguageStatusText'
 $BtnHelpGuide                  = Get-Ctrl 'BtnHelpGuide'
@@ -6643,30 +6652,65 @@ function Refresh-AllServerUI {
     # devinee (les fonctions WPF ne se mesurent pas hors de l'appli).
     $script:UiStepTimings = New-Object System.Collections.Generic.List[string]
     $totalSw = [Diagnostics.Stopwatch]::StartNew()
-    Measure-GdSUiStep 'Visibilite onglets' { Update-GameSpecificTabsVisibility }
-    Measure-GdSUiStep 'Illustration' { Invoke-Safe { Update-GameThemeAssets } 'Illustration thematique' }
-    Measure-GdSUiStep 'Actions groupees' { Invoke-Safe { Update-BulkActionsUI } 'Actions groupees' }
-    Measure-GdSUiStep 'Build-ConfigFields' { Invoke-Safe { Build-ConfigFields } 'Construction des champs de configuration' }
-    Measure-GdSUiStep 'Load-ConfigFields' { Invoke-Safe { Load-ConfigFields } 'Chargement config' }
-    Measure-GdSUiStep 'Mods' { Invoke-Safe { Refresh-ModsUI } 'Chargement mods' }
-    Measure-GdSUiStep 'Plugins Rust' { Invoke-Safe { Refresh-RustPluginsUI } 'Chargement plugins Rust' }
-    Measure-GdSUiStep 'Mods ARK' { Invoke-Safe { Refresh-ArkModsUI } 'Chargement mods ARK' }
-    Measure-GdSUiStep 'Joueurs' { Invoke-Safe { Refresh-PlayersUI } 'Chargement joueurs' }
-    Measure-GdSUiStep 'Bannis' { Invoke-Safe { Refresh-BanListUI } 'Chargement bannis' }
-    Measure-GdSUiStep 'Backups' { Invoke-Safe { Refresh-BackupsUI; Refresh-AutoBackupFields } 'Chargement backups' }
-    Measure-GdSUiStep 'Redemarrage quotidien' { Invoke-Safe { Refresh-ScheduledRestartUI } 'Chargement redemarrage quotidien' }
-    Measure-GdSUiStep 'Parametres' { Invoke-Safe { Load-ToolSettings } 'Chargement parametres' }
-    Measure-GdSUiStep 'Cluster et demarrage auto' { Invoke-Safe { Refresh-ClusterAndAutoStartUI } 'Cluster et demarrage automatique' }
-    Measure-GdSUiStep 'Tableau de bord' { Refresh-Dashboard }
-    Measure-GdSUiStep 'Journal' { Refresh-LogViewer }
-    Measure-GdSUiStep 'Chat' { Refresh-ChatUI }
-    Measure-GdSUiStep 'Action programmee' { Update-PendingActionUI }
+    # Portee de rafraichissement (module) : config.json et liste des processus lus une fois pour
+    # tout le rechargement au lieu d'a chaque etape (voir Enter-GdSRefreshScope, 2026-12-16).
+    # Indicateur "occupe" affiche UNE fois pour tout le rechargement (et un seul rendu force), au
+    # lieu des 12 Invoke-Safe d'avant : chacun forcait un rendu qui pompait le dispatcher, si bien
+    # que tout travail en attente (rendu de grilles, minuteurs, resultats de Jobs) s'executait au
+    # milieu et etait compte dans l'etape en cours (pics de 3 a 10 s dans gdsjeux-perf.log, ex.
+    # "Bannis" a 3.3 s pour lire un petit BanList.txt), et chacun refermait la barre d'activite
+    # des la 1re etape. Les erreurs restent signalees de la meme facon (Invoke-GdSUiStepSafe).
+    $wasBusy = $GlobalBusyBar.Visibility -eq 'Visible'
+    if (-not $wasBusy) {
+        $window.Cursor = [System.Windows.Input.Cursors]::Wait
+        $GlobalBusyBar.Visibility = 'Visible'
+        Invoke-GdSUiRender
+    }
+    Enter-GdSRefreshScope
+    try {
+        Measure-GdSUiStep 'Visibilite onglets' { Update-GameSpecificTabsVisibility }
+        Measure-GdSUiStep 'Illustration' { Invoke-GdSUiStepSafe { Update-GameThemeAssets } 'Illustration thematique' }
+        Measure-GdSUiStep 'Actions groupees' { Invoke-GdSUiStepSafe { Update-BulkActionsUI } 'Actions groupees' }
+        Measure-GdSUiStep 'Build-ConfigFields' { Invoke-GdSUiStepSafe { Build-ConfigFields } 'Construction des champs de configuration' }
+        Measure-GdSUiStep 'Load-ConfigFields' { Invoke-GdSUiStepSafe { Load-ConfigFields } 'Chargement config' }
+        Measure-GdSUiStep 'Mods' { Invoke-GdSUiStepSafe { Refresh-ModsUI } 'Chargement mods' }
+        Measure-GdSUiStep 'Plugins Rust' { Invoke-GdSUiStepSafe { Refresh-RustPluginsUI } 'Chargement plugins Rust' }
+        Measure-GdSUiStep 'Mods ARK' { Invoke-GdSUiStepSafe { Refresh-ArkModsUI } 'Chargement mods ARK' }
+        Measure-GdSUiStep 'Joueurs' { Invoke-GdSUiStepSafe { Refresh-PlayersUI } 'Chargement joueurs' }
+        Measure-GdSUiStep 'Bannis' { Invoke-GdSUiStepSafe { Refresh-BanListUI } 'Chargement bannis' }
+        Measure-GdSUiStep 'Backups' { Invoke-GdSUiStepSafe { Refresh-BackupsUI; Refresh-AutoBackupFields } 'Chargement backups' }
+        Measure-GdSUiStep 'Redemarrage quotidien' { Invoke-GdSUiStepSafe { Refresh-ScheduledRestartUI } 'Chargement redemarrage quotidien' }
+        Measure-GdSUiStep 'Parametres' { Invoke-GdSUiStepSafe { Load-ToolSettings } 'Chargement parametres' }
+        Measure-GdSUiStep 'Cluster et demarrage auto' { Invoke-GdSUiStepSafe { Refresh-ClusterAndAutoStartUI } 'Cluster et demarrage automatique' }
+        Measure-GdSUiStep 'Tableau de bord' { Refresh-Dashboard }
+        Measure-GdSUiStep 'Journal' { Refresh-LogViewer }
+        Measure-GdSUiStep 'Chat' { Refresh-ChatUI }
+        Measure-GdSUiStep 'Action programmee' { Update-PendingActionUI }
+    } finally {
+        Exit-GdSRefreshScope
+        if (-not $wasBusy) {
+            $GlobalBusyBar.Visibility = 'Collapsed'
+            $window.Cursor = $null
+        }
+    }
     $totalSw.Stop()
     if ($totalSw.ElapsedMilliseconds -ge 700) {
         try {
             "[$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')] Refresh-AllServerUI '$(Get-GdSActiveServerName)' : $($totalSw.ElapsedMilliseconds) ms - $($script:UiStepTimings -join ' | ')" |
                 Out-File (Join-Path $PSScriptRoot 'gdsjeux-perf.log') -Append -Encoding UTF8
         } catch {}
+    }
+}
+
+function Invoke-GdSUiStepSafe([scriptblock]$action, [string]$context) {
+    <# Variante d'Invoke-Safe pour les etapes de Refresh-AllServerUI : meme traitement d'erreur
+       (statut en rouge + fenetre d'information), mais SANS curseur/barre/rendu force a chaque
+       etape - Refresh-AllServerUI les gere une seule fois pour tout le rechargement. #>
+    try {
+        & $action
+    } catch {
+        Set-GlobalStatus "Erreur ($context): $($_.Exception.Message)" $true
+        Show-Info "Erreur ($context):`n$($_.Exception.Message)"
     }
 }
 
@@ -7908,6 +7952,20 @@ $CmbUiLanguage.Add_SelectionChanged({
         Set-GdSUiLanguage -Language $lang -Root $PSScriptRoot
         $UiLanguageStatusText.Text = 'Redemarre GDS Jeux pour changer la langue. / Restart GDS Jeux to change the language.'
     }
+})
+
+$BtnExportSettings.Add_Click({
+    Invoke-Safe {
+        $dlg = New-Object Microsoft.Win32.SaveFileDialog
+        $dlg.Title = (Get-GdST 'Exporter les reglages de GDS Jeux')
+        $dlg.Filter = (Get-GdST 'Archive zip (*.zip)|*.zip')
+        $dlg.FileName = 'GDS-reglages-{0}.zip' -f (Get-Date -Format 'yyyy-MM-dd_HHmm')
+        if (-not $dlg.ShowDialog()) { return }
+        $res = Export-GdSSettings -Destination $dlg.FileName
+        $AppUpdateStatusText.Text = (Get-GdST ('Reglages exportes : {0} fichiers dans {1}' -f $res.Count, $res.Path))
+        Show-Info ("Tes reglages sont copies dans :`n$($res.Path)`n`n$($res.Count) fichiers. Rien n'a ete modifie.`n`n" +
+            "Ce fichier contient tes webhooks Discord et tes mots de passe de serveurs : garde-le en lieu sur et ne le partage pas.")
+    } 'Exporter les reglages'
 })
 
 $BtnUpdateApp.Add_Click({

@@ -1,5 +1,18 @@
 # Journal des versions
 
+## Prochaine version
+
+- Tout GDS Jeux suit le choix « Langue / Language » : fenêtre, questions, erreurs, messages aux
+  joueurs et sur Discord, listes ARK, panneau Linux et guides (anglais au complet).
+- Bouton « Exporter les reglages » (Paramètres) : copie tes réglages dans un .zip, sans rien
+  modifier.
+- Changement d'onglet serveur plus rapide (config.json et liste des processus lus une fois par
+  rechargement).
+- Nom de communauté facultatif (`CommunityName` dans le config.json à la racine) : ajouté au pied
+  des messages Discord du cluster ARK et au nom du service Windows Palworld. Vide par défaut.
+- Un dossier GDS Jeux relié à Git se met à jour par son bouton, sans perte : il suit sa branche,
+  avance seulement si rien ne peut être perdu, et refuse sans rien toucher sinon.
+
 ## 1.0.0 — première version publique
 
 - Première version de GDS Jeux distribuée publiquement, sous licence GPL-3.0.

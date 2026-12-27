@@ -615,18 +615,67 @@ function Remove-GdSServerProfileAndArchive {
     [PSCustomObject]@{ Success = $true; Message = $msg; ArchivePath = $archive }
 }
 
+# ---------------------------------------------------------------------------
+# Portee de rafraichissement UI (changement d'onglet serveur, 2026-12-16)
+# Pendant Refresh-AllServerUI, Get-GdSConfig est appelee des dizaines de fois et chaque appel
+# relisait servers.json pour resoudre le chemin (~3.3 ms sur 4.6 ms mesures), et la liste des
+# processus (cache de 500 ms seulement) etait refaite plusieurs fois pendant un rechargement de
+# 1 a 2 s (50-100 ms chacune). Dans une portee ouverte par Enter-GdSRefreshScope :
+# - le TEXTE du config.json est garde par nom de serveur, mais reparse a chaque appel (0.6 ms) :
+#   chaque appelant recoit toujours son propre objet, une modification en memoire ne fuit jamais
+#   vers un autre appelant ;
+# - un instantane des processus pris depuis l'ouverture de la portee est reutilise.
+# Hors portee (taches planifiees, actions, minuteur) : comportement strictement inchange.
+# Save-GdSConfig/Save-GdSConfigFor et Clear-GdSProcessSnapshotCache invalident ces caches.
+# ---------------------------------------------------------------------------
+$script:GdSRefreshScopeDepth = 0
+$script:GdSRefreshScopeStartedAt = [datetime]::MinValue
+$script:GdSRefreshScopeConfigText = New-Object 'System.Collections.Generic.Dictionary[string,string]' ([StringComparer]::Ordinal)
+
+function Enter-GdSRefreshScope {
+    <# Ouvre (ou imbrique) une portee de rafraichissement. Toujours appairer avec
+       Exit-GdSRefreshScope dans un finally. #>
+    if ($script:GdSRefreshScopeDepth -le 0) {
+        $script:GdSRefreshScopeDepth = 0
+        $script:GdSRefreshScopeStartedAt = Get-Date
+        $script:GdSRefreshScopeConfigText.Clear()
+    }
+    $script:GdSRefreshScopeDepth++
+}
+
+function Exit-GdSRefreshScope {
+    <# Ferme la portee ; a la sortie de la plus externe, oublie tout ce qui a ete garde. #>
+    if ($script:GdSRefreshScopeDepth -gt 0) { $script:GdSRefreshScopeDepth-- }
+    if ($script:GdSRefreshScopeDepth -eq 0) {
+        $script:GdSRefreshScopeConfigText.Clear()
+        $script:GdSRefreshScopeStartedAt = [datetime]::MinValue
+    }
+}
+
 function Get-GdSConfig {
+    $inScope = $script:GdSRefreshScopeDepth -gt 0
+    if ($inScope) {
+        $text = $null
+        if ($script:GdSRefreshScopeConfigText.TryGetValue([string](Get-GdSActiveServerName), [ref]$text)) {
+            return ($text | ConvertFrom-Json)
+        }
+    }
     $path = Get-GdSActiveServerConfigPath
     if (-not (Test-Path -LiteralPath $path)) {
         throw "Fichier de configuration introuvable: $path"
     }
-    Get-Content -LiteralPath $path -Raw | ConvertFrom-Json
+    $text = Get-Content -LiteralPath $path -Raw
+    # Nom relu APRES la resolution du chemin : Get-GdSActiveServerEntry peut se rabattre sur le
+    # serveur par defaut (garde-fou), et le texte doit etre range sous le nom reellement lu.
+    if ($inScope) { $script:GdSRefreshScopeConfigText[[string](Get-GdSActiveServerName)] = $text }
+    $text | ConvertFrom-Json
 }
 
 function Save-GdSConfig {
     param([Parameter(Mandatory)]$Config)
     $path = Get-GdSActiveServerConfigPath
     $Config | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $path -Encoding UTF8
+    $script:GdSRefreshScopeConfigText.Clear()
 }
 
 function Save-GdSConfigFor {
@@ -645,6 +694,7 @@ function Save-GdSConfigFor {
         throw "Fichier de configuration introuvable pour '$ServerName': $path"
     }
     $Config | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $path -Encoding UTF8
+    $script:GdSRefreshScopeConfigText.Clear()
 }
 
 function Resolve-GdSPalworldSaveDataDir {
@@ -2626,7 +2676,7 @@ function Send-GdSArkClusterDiscordMessage {
         title       = "$($theme.Emoji) $(Get-GdST $theme.Title)"
         description = $description
         color       = $theme.Color
-        footer      = @{ text = (Get-GdST 'GDS Jeux - Cluster ARK') }
+        footer      = @{ text = (Get-GdSBrandedText -Text (Get-GdST 'GDS Jeux - Cluster ARK') -Style Suffix) }
         timestamp   = (Get-Date).ToUniversalTime().ToString('o')
     }
     Send-GdSDiscordWebhookEmbed -WebhookUrl $clusterCfg.WebhookUrl -Embed $embed -ImagePath $ImagePath
@@ -3010,6 +3060,13 @@ function Get-GdSAllProcessesSnapshot {
     #>
     $now = Get-Date
     if ($script:ProcessSnapshotCache -and ($now - $script:ProcessSnapshotCacheTime).TotalMilliseconds -lt 500) {
+        return $script:ProcessSnapshotCache
+    }
+    # Portee de rafraichissement UI ouverte (voir Enter-GdSRefreshScope) : un instantane pris
+    # depuis son ouverture reste valable jusqu'a sa fermeture, plutot que d'etre refait toutes les
+    # 500 ms pendant un changement d'onglet. Clear-GdSProcessSnapshotCache force toujours du frais.
+    if ($script:ProcessSnapshotCache -and $script:GdSRefreshScopeDepth -gt 0 -and
+        $script:ProcessSnapshotCacheTime -ge $script:GdSRefreshScopeStartedAt) {
         return $script:ProcessSnapshotCache
     }
     $script:ProcessSnapshotCache = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue)
@@ -3453,7 +3510,7 @@ function Install-GdSWindowsService {
         }
         & $script:NssmPath set (Get-GdSServiceName) AppDirectory $start.WorkingDirectory | Out-Null
         if ($isPalworld) {
-            & $script:NssmPath set (Get-GdSServiceName) DisplayName 'Palworld Dedicated Server (GDS Jeux)' | Out-Null
+            & $script:NssmPath set (Get-GdSServiceName) DisplayName (Get-GdSBrandedText -Text 'Palworld Dedicated Server' -Style Parentheses) | Out-Null
             & $script:NssmPath set (Get-GdSServiceName) Description 'Serveur dedie Palworld, gere par GDS Jeux (via NSSM).' | Out-Null
         } else {
             & $script:NssmPath set (Get-GdSServiceName) DisplayName "$(Get-GdSActiveServerName) (GDS Jeux)" | Out-Null
@@ -9694,6 +9751,37 @@ function Register-GdSEnabledAutomationTasks {
 # une autre installation.
 # ---------------------------------------------------------------------------
 
+function Get-GdSCommunityName {
+    <# Reglage MACHINE facultatif "CommunityName" du config.json a la racine (ex. le nom de ta
+       communaute). Absent ou vide = rien. Seulement LU : GDS Jeux ne l'ecrit jamais tout seul. #>
+    param([string]$Root = (Get-GdSRepoRoot))
+    try {
+        $path = Join-Path $Root 'config.json'
+        if (-not (Test-Path -LiteralPath $path)) { return '' }
+        $cfg = Get-Content -LiteralPath $path -Raw | ConvertFrom-Json
+        if ($cfg.PSObject.Properties['CommunityName'] -and $cfg.CommunityName) { return ([string]$cfg.CommunityName).Trim() }
+    } catch {}
+    return ''
+}
+
+function Get-GdSBrandedText {
+    <# Texte + nom de communaute (CommunityName du config.json) : 'GDS Jeux - Cluster ARK MaCommu'
+       (Suffix) ou 'Palworld Dedicated Server (MaCommu)' (Parentheses). Sans CommunityName :
+       Suffix = texte seul, Parentheses = '(GDS Jeux)'. #>
+    param(
+        [Parameter(Mandatory)][string]$Text,
+        [ValidateSet('Suffix', 'Parentheses')][string]$Style = 'Suffix',
+        [string]$Root = (Get-GdSRepoRoot)
+    )
+    $name = Get-GdSCommunityName -Root $Root
+    if ($Style -eq 'Parentheses') {
+        if ($name) { return "$Text ($name)" }
+        return "$Text (GDS Jeux)"
+    }
+    if ($name) { return "$Text $name" }
+    return $Text
+}
+
 function Get-GdSRepoRoot {
     Split-Path -Parent $PSScriptRoot
 }
@@ -9806,6 +9894,151 @@ function Select-GdSReleaseUpdate {
     }
 }
 
+# ---------------------------------------------------------------------------
+# Mise a jour d'une installation Git (production) - remplace l'ancien "git reset --hard origin/main".
+# Regles (2026-12-25, a la demande de Martin : ne jamais defaire ce qui est deja en place) :
+#   - suit la branche ACTIVE du dossier (et son suivi distant), jamais main en dur;
+#   - avance seulement si c'est sans perte (git merge --ff-only), jamais reset --hard;
+#   - refuse sans rien toucher s'il y a des fichiers suivis modifies a la main ou des commits
+#     locaux qui ne sont pas sur GitHub;
+#   - ne prend plus le texte normal que git ecrit sur stderr pour une erreur (cause de la panne
+#     depuis le 2026-11-08 : $ErrorActionPreference = 'Stop' + stderr de git fetch);
+#   - les reglages (config.json, servers.json, servers\, ark-cluster-discord.json...) ne sont pas
+#     suivis par Git : une mise a jour ne peut pas les toucher.
+# ---------------------------------------------------------------------------
+
+function Invoke-GdSGit {
+    <# Lance git dans $Root. Ne leve jamais d'exception : renvoie { Code; Output }.
+       Code -1 = git introuvable. #>
+    param(
+        [Parameter(Mandatory)][string]$Root,
+        [Parameter(Mandatory)][string[]]$Arguments
+    )
+    $ErrorActionPreference = 'Continue'
+    if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
+        return [PSCustomObject]@{ Code = -1; Output = 'git introuvable' }
+    }
+    try {
+        $out = & git -C $Root @Arguments 2>&1 | ForEach-Object { "$_" }
+        $code = $LASTEXITCODE
+    } catch {
+        return [PSCustomObject]@{ Code = -1; Output = [string]$_.Exception.Message }
+    }
+    [PSCustomObject]@{ Code = $code; Output = ((@($out) -join "`n").Trim()) }
+}
+
+function Get-GdSGitRemoteHead {
+    <# Commit de la branche distante, lu avec ls-remote (ne modifie rien), delai court.
+       $null si injoignable. #>
+    param(
+        [Parameter(Mandatory)][string]$Root,
+        [Parameter(Mandatory)][string]$Remote,
+        [Parameter(Mandatory)][string]$Branch,
+        [int]$TimeoutSec = 6
+    )
+    $job = Start-Job -ScriptBlock {
+        param($R, $Rem, $B)
+        git -C $R ls-remote $Rem "refs/heads/$B" 2>$null
+    } -ArgumentList $Root, $Remote, $Branch
+    $done = Wait-Job -Job $job -Timeout $TimeoutSec
+    if (-not $done) {
+        Stop-Job -Job $job -ErrorAction SilentlyContinue
+        Remove-Job -Job $job -Force -ErrorAction SilentlyContinue
+        return $null
+    }
+    $line = Receive-Job -Job $job -ErrorAction SilentlyContinue
+    Remove-Job -Job $job -Force -ErrorAction SilentlyContinue
+    if (-not $line) { return $null }
+    $sha = ([string](@($line)[0]) -split '\s+')[0]
+    if ($sha -match '^[0-9a-f]{40}$') { return $sha }
+    return $null
+}
+
+function Get-GdSGitUpdateCheck {
+    <# Meme forme que Get-GdSUpdateCheck. State : Available, UpToDate, DevClone (dossier Git
+       illisible ou git absent), Disabled (branche sans suivi), Unreachable. #>
+    param(
+        [Parameter(Mandatory)][string]$Root,
+        [string]$Installed = '0.0.0',
+        [int]$TimeoutSec = 6
+    )
+    $result = [PSCustomObject]@{ State = ''; Installed = $Installed; Release = $null; Message = '' }
+    $branch = Invoke-GdSGit -Root $Root -Arguments @('symbolic-ref', '--short', '-q', 'HEAD')
+    $head = Invoke-GdSGit -Root $Root -Arguments @('rev-parse', 'HEAD')
+    if ($branch.Code -ne 0 -or -not $branch.Output -or $head.Code -ne 0 -or $head.Output -notmatch '^[0-9a-f]{40}$') {
+        $result.State = 'DevClone'
+        $result.Message = "Ce dossier Git ne peut pas etre verifie (git absent, ou aucune branche active) : rien n'a ete fait."
+        return $result
+    }
+    $b = $branch.Output
+    $remote = Invoke-GdSGit -Root $Root -Arguments @('config', '--get', "branch.$b.remote")
+    if ($remote.Code -ne 0 -or -not $remote.Output) {
+        $result.State = 'Disabled'
+        $result.Message = "La branche $b n'est reliee a aucune branche sur GitHub : pas de mise a jour automatique."
+        return $result
+    }
+    $remoteSha = Get-GdSGitRemoteHead -Root $Root -Remote $remote.Output -Branch $b -TimeoutSec $TimeoutSec
+    if (-not $remoteSha) {
+        Write-GdSUpdateLog "Verification Git impossible (branche $b, hors-ligne ou branche absente sur GitHub)."
+        $result.State = 'Unreachable'
+        $result.Message = "Impossible de verifier la branche $b sur GitHub pour l'instant (pas de connexion, ou branche absente)."
+        return $result
+    }
+    if ($remoteSha -eq $head.Output) {
+        $result.State = 'UpToDate'
+        $result.Message = "GDS Jeux est a jour (branche $b)."
+        return $result
+    }
+    $result.State = 'Available'
+    $result.Release = [PSCustomObject]@{
+        Kind      = 'Git'
+        Version   = "$b @ $($remoteSha.Substring(0, 7))"
+        Branch    = $b
+        Remote    = $remote.Output
+        RemoteSha = $remoteSha
+        LocalSha  = $head.Output
+    }
+    $result.Message = "Nouvelle version disponible sur la branche $b ($($remoteSha.Substring(0, 7)))."
+    return $result
+}
+
+function Invoke-GdSGitSelfUpdate {
+    <# Applique une mise a jour Git SANS PERTE. Renvoie { Success; Message; BackupDir }.
+       Ne touche a rien si : fichiers suivis modifies a la main, commits locaux absents de GitHub,
+       ou branche active differente de celle verifiee. #>
+    param(
+        [Parameter(Mandatory)]$Release,
+        [string]$Root = (Get-GdSRepoRoot)
+    )
+    $fail = {
+        param($msg)
+        Write-GdSUpdateLog "Mise a jour Git refusee/echouee: $msg"
+        [PSCustomObject]@{ Success = $false; Message = $msg; BackupDir = $null }
+    }
+    $branch = Invoke-GdSGit -Root $Root -Arguments @('symbolic-ref', '--short', '-q', 'HEAD')
+    if ($branch.Code -ne 0 -or $branch.Output -ne $Release.Branch) {
+        return (& $fail "La branche active a change depuis la verification : rien n'a ete touche.")
+    }
+    $dirty = Invoke-GdSGit -Root $Root -Arguments @('status', '--porcelain', '--untracked-files=no')
+    if ($dirty.Code -ne 0) { return (& $fail "git status a echoue : rien n'a ete touche.") }
+    if ($dirty.Output) {
+        return (& $fail "Des fichiers du programme ont ete modifies a la main sur ce PC : rien n'a ete touche, pour ne rien perdre.")
+    }
+    $before = (Invoke-GdSGit -Root $Root -Arguments @('rev-parse', 'HEAD')).Output
+    $fetch = Invoke-GdSGit -Root $Root -Arguments @('fetch', $Release.Remote, $Release.Branch)
+    if ($fetch.Code -ne 0) { return (& $fail "Telechargement impossible (git fetch, code $($fetch.Code)) : rien n'a ete touche.") }
+    $target = "$($Release.Remote)/$($Release.Branch)"
+    $anc = Invoke-GdSGit -Root $Root -Arguments @('merge-base', '--is-ancestor', 'HEAD', $target)
+    if ($anc.Code -ne 0) {
+        return (& $fail "Ce PC a des changements qui ne sont pas sur GitHub (branche $($Release.Branch)) : rien n'a ete touche, pour ne rien perdre.")
+    }
+    $merge = Invoke-GdSGit -Root $Root -Arguments @('merge', '--ff-only', $target)
+    if ($merge.Code -ne 0) { return (& $fail "La mise a jour n'a pas pu avancer sans risque (code $($merge.Code)) : rien n'a ete touche.") }
+    $after = (Invoke-GdSGit -Root $Root -Arguments @('rev-parse', 'HEAD')).Output
+    Write-GdSUpdateLog "Mise a jour Git appliquee (branche $($Release.Branch)): $before -> $after"
+    [PSCustomObject]@{ Success = $true; Message = "Branche $($Release.Branch) a jour."; BackupDir = $null }
+}
+
 function Get-GdSUpdateCheck {
     <#
       Verifie la derniere version publiee sur la page des versions (GitHub Releases) du depot
@@ -9824,11 +10057,18 @@ function Get-GdSUpdateCheck {
     )
     $installed = Get-GdSInstalledVersion -Root $Root
     $result = [PSCustomObject]@{ State = ''; Installed = $installed; Release = $null; Message = '' }
-    # Un clone Git = poste de developpement : il se met a jour avec Git, jamais par ce mecanisme.
+    # Un clone Git (production, postes de developpement) : mise a jour Git SANS PERTE de sa
+    # propre branche (Get-GdSGitUpdateCheck), jamais par les versions publiques.
     if (Test-Path -LiteralPath (Join-Path $Root '.git')) {
-        $result.State = 'DevClone'
-        $result.Message = "Ce dossier est un dossier de developpement (Git) : il se met a jour avec Git, pas avec ce bouton."
-        return $result
+        if ($ForStartup) {
+            $s = Get-GdSUpdateSettings -Root $Root
+            if (-not $s.CheckOnStartup) {
+                $result.State = 'Disabled'
+                $result.Message = 'La verification au demarrage est desactivee (update-settings.json).'
+                return $result
+            }
+        }
+        return (Get-GdSGitUpdateCheck -Root $Root -Installed $installed -TimeoutSec ([Math]::Min($TimeoutSec, 6)))
     }
     $settings = Get-GdSUpdateSettings -Root $Root
     if (-not $settings.Repository) {
@@ -9903,6 +10143,9 @@ function Invoke-GdSSelfUpdate {
       Renvoie [PSCustomObject]@{ Success; Message; BackupDir }.
     #>
     param([Parameter(Mandatory)]$Release)
+    if ($Release.PSObject.Properties['Kind'] -and $Release.Kind -eq 'Git') {
+        return (Invoke-GdSGitSelfUpdate -Release $Release)
+    }
     $root = Get-GdSRepoRoot
     $work = Join-Path ([System.IO.Path]::GetTempPath()) ("GdSJeux-maj-" + [guid]::NewGuid().ToString('N'))
     $backupDir = Join-Path $root ("update-backups\avant-{0}-{1}" -f $Release.Version, (Get-Date -Format 'yyyyMMdd_HHmmss'))
@@ -10013,6 +10256,52 @@ function Set-GdSMachineSetting {
     if ($Name -eq 'SteamCmdPath') { $cfg.SteamCmdPath = $Value }
     else { $cfg.Backup7Zip.SevenZipPath = $Value }
     $cfg | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $path -Encoding UTF8
+}
+
+function Get-GdSSettingsFiles {
+    <# Liste (chemins relatifs) des fichiers de REGLAGES de cette installation : ceux a la racine
+       et le config.json (et autres .json) de chaque profil dans servers\<nom>\. Lecture seule. #>
+    param([string]$Root = (Get-GdSRepoRoot))
+    $list = New-Object System.Collections.Generic.List[string]
+    foreach ($f in @('config.json', 'servers.json', 'ark-cluster-discord.json', 'update-settings.json', 'asaapi-cache-state.json', 'ui-settings.json')) {
+        if (Test-Path -LiteralPath (Join-Path $Root $f) -PathType Leaf) { $list.Add($f) }
+    }
+    $servers = Join-Path $Root 'servers'
+    if (Test-Path -LiteralPath $servers -PathType Container) {
+        foreach ($d in @(Get-ChildItem -LiteralPath $servers -Directory -ErrorAction SilentlyContinue)) {
+            foreach ($j in @(Get-ChildItem -LiteralPath $d.FullName -File -Filter '*.json' -ErrorAction SilentlyContinue)) {
+                $list.Add("servers\$($d.Name)\$($j.Name)")
+            }
+        }
+    }
+    return , $list.ToArray()
+}
+
+function Export-GdSSettings {
+    <# Bouton « Exporter les reglages » : copie les fichiers de reglages dans un .zip. Ne modifie
+       JAMAIS les originaux (lecture + copie vers un dossier temporaire). Renvoie { Path; Count }. #>
+    param(
+        [Parameter(Mandatory)][string]$Destination,
+        [string]$Root = (Get-GdSRepoRoot)
+    )
+    $files = Get-GdSSettingsFiles -Root $Root
+    if ($files.Count -eq 0) { throw "Aucun fichier de reglages trouve dans $Root." }
+    $stage = Join-Path ([System.IO.Path]::GetTempPath()) ("GdS-export-" + [guid]::NewGuid().ToString('N'))
+    try {
+        foreach ($rel in $files) {
+            $dst = Join-Path $stage $rel
+            $dir = Split-Path -Parent $dst
+            if (-not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
+            Copy-Item -LiteralPath (Join-Path $Root $rel) -Destination $dst -Force
+        }
+        $destDir = Split-Path -Parent $Destination
+        if ($destDir -and -not (Test-Path -LiteralPath $destDir)) { New-Item -ItemType Directory -Path $destDir -Force | Out-Null }
+        if (Test-Path -LiteralPath $Destination) { Remove-Item -LiteralPath $Destination -Force }
+        Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $Destination -Force
+    } finally {
+        Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue
+    }
+    [PSCustomObject]@{ Path = $Destination; Count = $files.Count }
 }
 
 function Initialize-GdSFirstRun {
