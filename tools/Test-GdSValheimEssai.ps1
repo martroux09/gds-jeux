@@ -90,6 +90,29 @@ if (-not $start.Success) { throw 'Demarrage refuse.' }
 $ready = Wait-Ready 8
 $cfg = (Get-GdSConfigFor -ServerName $name).Config
 Write-Host "Pret : $ready"
+# Reponse brute de la requete Steam, avant toute autre requete (pour lire le nombre de joueurs)
+$udp = New-Object System.Net.Sockets.UdpClient
+$udp.Client.ReceiveTimeout = 2000
+try {
+    $ep = New-Object System.Net.IPEndPoint ([System.Net.IPAddress]::Parse('127.0.0.1')), ([int]$cfg.Port + 1)
+    $base = New-Object byte[] 25
+    [Array]::Copy([byte[]](0xFF, 0xFF, 0xFF, 0xFF, 0x54), 0, $base, 0, 5)
+    [Array]::Copy([System.Text.Encoding]::ASCII.GetBytes("Source Engine Query`0"), 0, $base, 5, 20)
+    $q = $base
+    for ($k = 0; $k -lt 3; $k++) {
+        [void]$udp.Send($q, $q.Length, $ep)
+        $remote = New-Object System.Net.IPEndPoint ([System.Net.IPAddress]::Any), 0
+        $raw = $udp.Receive([ref]$remote)
+        Write-Host ("    reponse {0} octets : {1}" -f $raw.Length, (($raw | Select-Object -First 64 | ForEach-Object { $_.ToString('X2') }) -join ' '))
+        if ($raw.Length -ge 9 -and $raw[4] -eq 0x41) {
+            $q = New-Object byte[] 29
+            [Array]::Copy($base, 0, $q, 0, 25)
+            [Array]::Copy($raw, 5, $q, 25, 4)
+            continue
+        }
+        break
+    }
+} catch { Write-Host "    pas de reponse brute : $($_.Exception.Message)" } finally { $udp.Close() }
 Write-Host "Ligne 'Game server connected' dans le journal : $([bool](Select-String -LiteralPath $logPath -Pattern 'Game server connected' -SimpleMatch -Quiet -ErrorAction SilentlyContinue))"
 Write-Host "Requete Steam (port $([int]$cfg.Port + 1)) : $(& $adapter.TestResponsive $cfg)"
 Start-Sleep -Seconds 30
@@ -98,22 +121,6 @@ Get-NetUDPEndpoint -OwningProcess (@(Get-Process valheim_server -ErrorAction Sil
 Start-Sleep -Seconds 5
 $players = try { & $adapter.GetPlayerCount $cfg } catch { "inconnu ($($_.Exception.Message))" }
 Write-Host "Joueurs : $players"
-# Reponse brute de la requete Steam (pour lire le nombre de joueurs)
-Start-Sleep -Seconds 5
-$udp = New-Object System.Net.Sockets.UdpClient
-$udp.Client.ReceiveTimeout = 1500
-try {
-    $ep = New-Object System.Net.IPEndPoint ([System.Net.IPAddress]::Parse('127.0.0.1')), ([int]$cfg.Port + 1)
-    $q = [byte[]](0xFF, 0xFF, 0xFF, 0xFF, 0x54) + [System.Text.Encoding]::ASCII.GetBytes("Source Engine Query`0")
-    for ($k = 0; $k -lt 2; $k++) {
-        [void]$udp.Send($q, $q.Length, $ep)
-        $remote = New-Object System.Net.IPEndPoint ([System.Net.IPAddress]::Any), 0
-        $raw = $udp.Receive([ref]$remote)
-        Write-Host ("    reponse {0} octets : {1}" -f $raw.Length, (($raw | Select-Object -First 48 | ForEach-Object { $_.ToString('X2') }) -join ' '))
-        if ($raw.Length -ge 9 -and $raw[4] -eq 0x41) { $q = [byte[]](0xFF, 0xFF, 0xFF, 0xFF, 0x54) + [System.Text.Encoding]::ASCII.GetBytes("Source Engine Query`0") + $raw[5..8]; continue }
-        break
-    }
-} catch { Write-Host "    pas de reponse brute : $($_.Exception.Message)" } finally { $udp.Close() }
 $info = Get-GdSUdpA2SInfo -Port ([int]$cfg.Port + 1)
 if ($info) { Write-Host "Nom annonce : $($info.Name) ($($info.Players)/$($info.MaxPlayers))" }
 Show-LogTail $logPath 80
