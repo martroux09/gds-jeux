@@ -991,7 +991,6 @@
   "Resume quotidien des sauvegardes : aucune sauvegarde automatique effectuee dans les dernieres 24h. Verifie que la tache planifiee est active.": "Daily backup summary: no automatic backup in the last 24h. Check that the scheduled task is on.",
   "Resume quotidien des sauvegardes : {0}/{1} sauvegardes automatiques reussies dans les dernieres 24h. Tout est en ordre.": "Daily backup summary: {0}/{1} automatic backups succeeded in the last 24h. All good.",
   "Resume quotidien des sauvegardes : {0}/{1} reussies, {2} en erreur dans les dernieres 24h :\n{3}": "Daily backup summary: {0}/{1} succeeded, {2} with errors in the last 24h:\n{3}",
-  "Ce dossier est un dossier de developpement (Git) : il se met a jour avec Git, pas avec ce bouton.": "This folder is a development (Git) folder: it updates with Git, not with this button.",
   "Aucun depot de versions n'est indique dans update.json : la verification est desactivee.": "No release repository is set in update.json: checking is turned off.",
   "Le depot des versions ({0}) n'est pas accessible : il est prive ou aucune version n'y est encore publiee.": "The release repository ({0}) cannot be reached: it is private or no version is published there yet.",
   "Impossible de verifier les mises a jour pour l'instant (pas de connexion Internet ?).": "Cannot check for updates right now (no Internet connection?).",
