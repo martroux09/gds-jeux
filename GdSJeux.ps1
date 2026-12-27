@@ -653,7 +653,9 @@ try { $script:GdSUiLanguage = Initialize-GdSLanguage -Root $PSScriptRoot } catch
         <!-- Stretch="Uniform" (pas UniformToFill) : montre l'image COMPLETE sans rognage/zoom -
              UniformToFill remplissait tout le Rectangle en recadrant sur le centre, donnant
              l'effet "trop proche, on ne voit pas l'image" signale par l'utilisateur. -->
-        <ImageBrush x:Key="GameThemeBrush" x:Name="GameThemeImageBrush" Stretch="Uniform"/>
+        <!-- AlignmentX/Y : l'image reste collee au coin en bas a droite du cadre (une image en hauteur
+             flottait avant au milieu du cadre large). Parametres > Apparence peut changer tout ca. -->
+        <ImageBrush x:Key="GameThemeBrush" x:Name="GameThemeImageBrush" Stretch="Uniform" AlignmentX="Right" AlignmentY="Bottom"/>
     </Window.Resources>
     <DockPanel>
         <!-- Fond du bandeau SOLIDE (#10140f, jamais recadre) - l'illustration thematique s'affiche
@@ -706,7 +708,7 @@ try { $script:GdSUiLanguage = Initialize-GdSLanguage -Root $PSScriptRoot } catch
             <TabItem Header="Tableau de bord">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Background="#10140f">
                 <Grid>
-                <Rectangle Fill="{StaticResource GameThemeBrush}" Opacity="0.16" IsHitTestVisible="False" Width="640" Height="380" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,16,16"/>
+                <Rectangle Tag="GdSFond" Fill="{StaticResource GameThemeBrush}" Opacity="0.16" IsHitTestVisible="False" Width="640" Height="380" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,16,16"/>
                 <StackPanel Margin="10">
                     <Border BorderBrush="#33413a" BorderThickness="1" CornerRadius="10" Padding="12" Margin="0,0,0,10">
                         <StackPanel>
@@ -875,7 +877,7 @@ try { $script:GdSUiLanguage = Initialize-GdSLanguage -Root $PSScriptRoot } catch
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
 
-                    <Rectangle Grid.RowSpan="20" Fill="{StaticResource GameThemeBrush}" Opacity="0.16" IsHitTestVisible="False" Width="640" Height="380" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,16,16"/>
+                    <Rectangle Tag="GdSFond" Grid.RowSpan="20" Fill="{StaticResource GameThemeBrush}" Opacity="0.16" IsHitTestVisible="False" Width="640" Height="380" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,16,16"/>
                     <TextBlock Grid.Row="0" Name="BackupsSummaryText" Text="0 sauvegarde" Margin="0,0,0,8"/>
 
                     <WrapPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,8">
@@ -938,7 +940,7 @@ try { $script:GdSUiLanguage = Initialize-GdSLanguage -Root $PSScriptRoot } catch
                         <RowDefinition Height="*"/>
                     </Grid.RowDefinitions>
 
-                    <Rectangle Grid.RowSpan="20" Fill="{StaticResource GameThemeBrush}" Opacity="0.16" IsHitTestVisible="False" Width="640" Height="380" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,16,16"/>
+                    <Rectangle Tag="GdSFond" Grid.RowSpan="20" Fill="{StaticResource GameThemeBrush}" Opacity="0.16" IsHitTestVisible="False" Width="640" Height="380" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,16,16"/>
                     <StackPanel Grid.Row="0" Margin="0,0,0,10">
                         <TextBlock Name="ConfigFieldsDriftText" Foreground="#f0c419" TextWrapping="Wrap" Margin="0,0,0,8" Visibility="Collapsed"/>
                         <StackPanel Orientation="Horizontal">
@@ -1099,7 +1101,7 @@ try { $script:GdSUiLanguage = Initialize-GdSLanguage -Root $PSScriptRoot } catch
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
 
-                    <Rectangle Grid.RowSpan="7" Fill="{StaticResource GameThemeBrush}" Opacity="0.12" IsHitTestVisible="False" Width="640" Height="380" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,16,16"/>
+                    <Rectangle Tag="GdSFond" Grid.RowSpan="7" Fill="{StaticResource GameThemeBrush}" Opacity="0.12" IsHitTestVisible="False" Width="640" Height="380" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,16,16"/>
                     <TextBlock Grid.Row="0" Text="Engrammes ARK a desactiver" FontSize="22" FontWeight="Bold" Foreground="#eef2ee" Margin="0,0,0,6"/>
                     <TextBlock Grid.Row="1" Text="Cherche visuellement un engramme disponible, selectionne sa carte, puis desactive-le. La modification est preparee dans Game.ini : retourne ensuite dans Config pour enregistrer les 2 fichiers." Foreground="#9db3a4" TextWrapping="Wrap" Margin="0,0,0,10"/>
 
@@ -1142,7 +1144,7 @@ try { $script:GdSUiLanguage = Initialize-GdSLanguage -Root $PSScriptRoot } catch
                         <RowDefinition Height="*"/>
                     </Grid.RowDefinitions>
 
-                    <Rectangle Grid.RowSpan="20" Fill="{StaticResource GameThemeBrush}" Opacity="0.16" IsHitTestVisible="False" Width="640" Height="380" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,16,16"/>
+                    <Rectangle Tag="GdSFond" Grid.RowSpan="20" Fill="{StaticResource GameThemeBrush}" Opacity="0.16" IsHitTestVisible="False" Width="640" Height="380" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,16,16"/>
                     <StackPanel Name="PalworldModsSection" Grid.Row="0">
                         <Border BorderBrush="#33413a" BorderThickness="1" CornerRadius="10" Padding="12" Margin="0,0,0,10">
                             <StackPanel>
@@ -1345,7 +1347,7 @@ try { $script:GdSUiLanguage = Initialize-GdSLanguage -Root $PSScriptRoot } catch
                         <RowDefinition Height="*"/>
                     </Grid.RowDefinitions>
 
-                    <Rectangle Grid.RowSpan="20" Fill="{StaticResource GameThemeBrush}" Opacity="0.16" IsHitTestVisible="False" Width="640" Height="380" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,16,16"/>
+                    <Rectangle Tag="GdSFond" Grid.RowSpan="20" Fill="{StaticResource GameThemeBrush}" Opacity="0.16" IsHitTestVisible="False" Width="640" Height="380" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,16,16"/>
                     <TextBlock Grid.Row="0" Name="PlayersSummaryText" Text="Joueurs en ligne: -" Margin="0,0,0,8"/>
 
                     <WrapPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,8">
@@ -1408,7 +1410,7 @@ try { $script:GdSUiLanguage = Initialize-GdSLanguage -Root $PSScriptRoot } catch
                         <RowDefinition Height="*"/>
                     </Grid.RowDefinitions>
 
-                    <Rectangle Grid.RowSpan="20" Fill="{StaticResource GameThemeBrush}" Opacity="0.16" IsHitTestVisible="False" Width="640" Height="380" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,16,16"/>
+                    <Rectangle Tag="GdSFond" Grid.RowSpan="20" Fill="{StaticResource GameThemeBrush}" Opacity="0.16" IsHitTestVisible="False" Width="640" Height="380" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,16,16"/>
                     <TextBlock Grid.Row="0" Name="BanListSummaryText" Text="0 joueur banni" Margin="0,0,0,8"/>
 
                     <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,8">
@@ -1436,7 +1438,7 @@ try { $script:GdSUiLanguage = Initialize-GdSLanguage -Root $PSScriptRoot } catch
                         <RowDefinition Height="*"/>
                     </Grid.RowDefinitions>
 
-                    <Rectangle Grid.RowSpan="20" Fill="{StaticResource GameThemeBrush}" Opacity="0.16" IsHitTestVisible="False" Width="640" Height="380" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,16,16"/>
+                    <Rectangle Tag="GdSFond" Grid.RowSpan="20" Fill="{StaticResource GameThemeBrush}" Opacity="0.16" IsHitTestVisible="False" Width="640" Height="380" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,16,16"/>
                     <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,10">
                         <Button Name="BtnApiInfo" Content="Infos serveur" Width="130" Padding="6" Margin="0,0,6,0"/>
                         <Button Name="BtnApiPlayers" Content="Joueurs en ligne" Width="130" Padding="6" Margin="0,0,6,0"/>
@@ -1471,7 +1473,7 @@ try { $script:GdSUiLanguage = Initialize-GdSLanguage -Root $PSScriptRoot } catch
             <TabItem Header="Parametres">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <Grid>
-                    <Rectangle Fill="{StaticResource GameThemeBrush}" Opacity="0.16" IsHitTestVisible="False" Width="640" Height="380" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,16,16"/>
+                    <Rectangle Tag="GdSFond" Fill="{StaticResource GameThemeBrush}" Opacity="0.16" IsHitTestVisible="False" Width="640" Height="380" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,16,16"/>
                     <StackPanel Margin="10">
                         <TextBlock Name="AdminWarningText" Foreground="#e0a930" Margin="0,0,0,10" TextWrapping="Wrap"/>
 
@@ -1494,6 +1496,45 @@ try { $script:GdSUiLanguage = Initialize-GdSLanguage -Root $PSScriptRoot } catch
                                     </ComboBox>
                                 </StackPanel>
                                 <TextBlock Name="UiLanguageStatusText" Foreground="#9db3a4" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                                <!-- Apparence (2026-12-27) : couleurs (au prochain demarrage, comme la langue) et
+                                     image de fond (tout de suite). Garde dans ui-settings.json. -->
+                                <TextBlock Text="Apparence" FontWeight="Bold" Margin="0,12,0,6"/>
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                    <TextBlock Text="Theme :" Width="130" VerticalAlignment="Center"/>
+                                    <ComboBox Name="CmbUiTheme" Width="170">
+                                        <ComboBoxItem Content="Sombre" Tag="sombre"/>
+                                        <ComboBoxItem Content="Clair" Tag="clair"/>
+                                    </ComboBox>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                    <TextBlock Text="Couleur :" Width="130" VerticalAlignment="Center"/>
+                                    <ComboBox Name="CmbUiAccent" Width="170"/>
+                                    <Border Name="UiAccentSwatch" Width="26" Height="22" CornerRadius="5" Margin="8,0,0,0" BorderBrush="#33413a" BorderThickness="1" Background="#7ed957"/>
+                                    <Button Name="BtnUiAccentCustom" Content="Autre couleur..." Padding="10,4" Margin="8,0,0,0"/>
+                                </StackPanel>
+                                <TextBlock Name="UiThemeStatusText" Foreground="#9db3a4" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                    <TextBlock Text="Image de fond :" Width="130" VerticalAlignment="Center"/>
+                                    <ComboBox Name="CmbUiBackground" Width="230"/>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                    <TextBlock Text="Ajustement :" Width="130" VerticalAlignment="Center"/>
+                                    <ComboBox Name="CmbUiBackgroundFit" Width="230">
+                                        <ComboBoxItem Content="Petite, dans le coin" Tag="coin"/>
+                                        <ComboBoxItem Content="Grande, dans le coin" Tag="coin-grand"/>
+                                        <ComboBoxItem Content="Remplir tout l'onglet" Tag="remplir"/>
+                                        <ComboBoxItem Content="Ajuster a l'onglet" Tag="ajuster"/>
+                                        <ComboBoxItem Content="Centree" Tag="centre"/>
+                                    </ComboBox>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                    <TextBlock Text="Visibilite :" Width="130" VerticalAlignment="Center"/>
+                                    <Slider Name="SldUiBackgroundOpacity" Width="230" Minimum="0" Maximum="60" TickFrequency="1" IsSnapToTickEnabled="True" VerticalAlignment="Center"/>
+                                    <TextBlock Name="UiBackgroundOpacityText" Width="50" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                                    <Button Name="BtnUiAppearanceReset" Content="Remettre l'apparence d'origine" Padding="10,4"/>
+                                </StackPanel>
                                 <TextBlock Text="GDS Jeux peut rester ferme : tes serveurs et les automatismes (redemarrages, sauvegardes, annonces) continuent de tourner en taches planifiees Windows. Ouvre GDS Jeux seulement pour regler ou surveiller." Foreground="#9db3a4" TextWrapping="Wrap" Margin="0,8,0,0"/>
                             </StackPanel>
                         </Border>
@@ -1732,6 +1773,7 @@ try { $script:GdSUiLanguage = Initialize-GdSLanguage -Root $PSScriptRoot } catch
 '@
 
 Invoke-GdSLocalizeXaml -Xaml $xaml
+Invoke-GdSThemeXaml -Xaml $xaml
 $reader = New-Object System.Xml.XmlNodeReader $xaml
 $window = [Windows.Markup.XamlReader]::Load($reader)
 
@@ -1813,11 +1855,61 @@ function Update-GameThemeAssets {
     $headerBannerImage = $window.FindName('HeaderBannerImage')
     if ($headerBannerImage -and $bannerBitmap) { $headerBannerImage.Source = $bannerBitmap }
 
-    $tabBgBitmap = Get-GdSThemeBitmap -AssetName $(if ($game) { $script:GameTabBgAssetMap[$game] })
+    # Image de fond des onglets : Parametres > Apparence (selon le jeu par defaut, une image au
+    # choix ou aucune). Un jeu sans illustration a lui (Valheim) n'affiche plus la bande du
+    # bandeau ecrasee dans le coin : pas d'image.
+    $appearance = Get-GdSAppearanceSettings -Root $PSScriptRoot
     $gameThemeBrush = $window.FindName('GameThemeImageBrush')
-    if ($gameThemeBrush -and $tabBgBitmap) { $gameThemeBrush.ImageSource = $tabBgBitmap }
+    if ($gameThemeBrush) {
+        $bgFile = switch ($appearance.Background) {
+            'aucune' { $null }
+            'auto'   { if ($game) { $script:GameTabBgAssetMap[$game] } else { $null } }
+            default  { $appearance.Background }
+        }
+        $tabBgBitmap = $null
+        if ($bgFile -and (Test-Path -LiteralPath (Join-Path $PSScriptRoot "assets\$bgFile"))) { $tabBgBitmap = Get-GdSThemeBitmap -AssetName $bgFile }
+        $gameThemeBrush.ImageSource = $tabBgBitmap
+    }
+    Update-GdSBackgroundLayout -Appearance $appearance
 }
 
+function Update-GdSBackgroundLayout {
+    <# Place les filigranes des onglets (Tag="GdSFond") selon l'ajustement et la visibilite de
+       Parametres > Apparence. Applique tout de suite, sans redemarrer. #>
+    param($Appearance = (Get-GdSAppearanceSettings -Root $PSScriptRoot))
+    $layout = Get-GdSBackgroundLayout -Fit $Appearance.BackgroundFit
+    $brush = $window.FindName('GameThemeImageBrush')
+    if ($brush) {
+        $brush.Stretch = $layout.Stretch
+        $brush.AlignmentX = $layout.AlignmentX
+        $brush.AlignmentY = $layout.AlignmentY
+    }
+    if ($null -eq $script:GdSBackgroundRects) {
+        $found = New-Object System.Collections.Generic.List[object]
+        $stack = New-Object System.Collections.Generic.Stack[object]
+        $stack.Push($window)
+        while ($stack.Count -gt 0) {
+            $node = $stack.Pop()
+            if ($node -is [System.Windows.Shapes.Rectangle] -and [string]$node.Tag -eq 'GdSFond') { $found.Add($node); continue }
+            if ($node -is [System.Windows.DependencyObject]) {
+                foreach ($child in [System.Windows.LogicalTreeHelper]::GetChildren($node)) {
+                    if ($child -is [System.Windows.DependencyObject]) { $stack.Push($child) }
+                }
+            }
+        }
+        $script:GdSBackgroundRects = $found.ToArray()
+    }
+    foreach ($r in @($script:GdSBackgroundRects)) {
+        $r.Width = if ($layout.Width) { [double]$layout.Width } else { [double]::NaN }
+        $r.Height = if ($layout.Height) { [double]$layout.Height } else { [double]::NaN }
+        $r.HorizontalAlignment = $layout.HAlign
+        $r.VerticalAlignment = $layout.VAlign
+        $r.Margin = $layout.Margin
+        $r.Opacity = $Appearance.BackgroundOpacity / 100.0
+    }
+}
+
+$script:GdSBackgroundRects = $null
 Update-GameThemeAssets
 
 function Get-Ctrl([string]$name) { $window.FindName($name) }
@@ -1918,7 +2010,7 @@ $BtnAddArkMap.Padding = '6,2'
 $BtnAddArkMap.Margin = '6,0,0,0'
 
 $ArkMapStatusText = New-Object System.Windows.Controls.TextBlock
-$ArkMapStatusText.Foreground = '#9db3a4'
+$ArkMapStatusText.Foreground = (Get-GdSThemeColor '#9db3a4' -Role Foreground)
 $ArkMapStatusText.Margin = '10,0,0,0'
 $ArkMapStatusText.VerticalAlignment = 'Center'
 
@@ -2164,7 +2256,7 @@ $BtnDeployArkShop = Get-Ctrl 'BtnDeployArkShop'
 function Set-GlobalStatus([string]$msg, [bool]$isError = $false) {
     try { $msg = Get-GdST $msg } catch { }
     $GlobalStatusText.Text = "$(Get-Date -Format 'HH:mm:ss')  $msg"
-    $GlobalStatusText.Foreground = if ($isError) { 'IndianRed' } else { '#9db3a4' }
+    $GlobalStatusText.Foreground = if ($isError) { (Get-GdSThemeColor 'IndianRed' -Role Foreground) } else { (Get-GdSThemeColor '#9db3a4' -Role Foreground) }
 }
 
 function Show-Confirm([string]$msg) {
@@ -2225,6 +2317,7 @@ function Show-GdSServerPickerDialog {
 </Window>
 '@
     Invoke-GdSLocalizeXaml -Xaml $dlgXaml
+    Invoke-GdSThemeXaml -Xaml $dlgXaml
     $dlgReader = New-Object System.Xml.XmlNodeReader $dlgXaml
     $dlg = [Windows.Markup.XamlReader]::Load($dlgReader)
     $dlg.Title = Get-GdST $Title
@@ -2245,7 +2338,7 @@ function Show-GdSServerPickerDialog {
         $cb.Content = if ($Labels -and $Labels.ContainsKey($n)) { [string](Get-GdST ([string]$Labels[$n])) } else { $n }
         $cb.Tag = $n
         $cb.IsChecked = $true
-        $cb.Foreground = '#eef2ee'
+        $cb.Foreground = (Get-GdSThemeColor '#eef2ee' -Role Foreground)
         $cb.Margin = '0,0,0,4'
         [void]$namesPanel.Children.Add($cb)
     }
@@ -2453,7 +2546,7 @@ function Show-GdSCloseChoiceDialog {
     $dlg.SizeToContent = 'WidthAndHeight'
     $dlg.ResizeMode = 'NoResize'
     $dlg.ShowInTaskbar = $false
-    $dlg.Background = $bc.ConvertFromString('#1c2620')
+    $dlg.Background = $bc.ConvertFromString((Get-GdSThemeColor '#1c2620' -Role Background))
 
     $panel = New-Object System.Windows.Controls.StackPanel
     $panel.Margin = '20'
@@ -2462,7 +2555,7 @@ function Show-GdSCloseChoiceDialog {
     $title = New-Object System.Windows.Controls.TextBlock
     $title.Text = (Get-GdST 'Que veux-tu faire ?')
     $title.FontSize = 18; $title.FontWeight = 'Bold'
-    $title.Foreground = $bc.ConvertFromString('#eef2ee')
+    $title.Foreground = $bc.ConvertFromString((Get-GdSThemeColor '#eef2ee' -Role Foreground))
     $title.Margin = '0,0,0,12'
     [void]$panel.Children.Add($title)
 
@@ -2473,7 +2566,7 @@ function Show-GdSCloseChoiceDialog {
         $warn = New-Object System.Windows.Controls.TextBlock
         $warn.Text = (Get-GdST "Attention : $($busy -join (Get-GdST ' et ')) est en cours dans GDS Jeux. Fermer l'application l'interrompra.")
         $warn.TextWrapping = 'Wrap'
-        $warn.Foreground = $bc.ConvertFromString('#f0ad4e')
+        $warn.Foreground = $bc.ConvertFromString((Get-GdSThemeColor '#f0ad4e' -Role Foreground))
         $warn.Margin = '0,0,0,12'
         [void]$panel.Children.Add($warn)
     }
@@ -2490,7 +2583,7 @@ function Show-GdSCloseChoiceDialog {
         $btn.Padding = '12,8'
         $btn.Margin = '0,0,0,8'
         $btn.Background = $bc.ConvertFromString($Color)
-        $btn.Foreground = $bc.ConvertFromString('#eef2ee')
+        $btn.Foreground = $bc.ConvertFromString((Get-GdSThemeColor '#eef2ee' -Role Foreground))
         $content = New-Object System.Windows.Controls.StackPanel
         $t1 = New-Object System.Windows.Controls.TextBlock
         $t1.Text = (Get-GdST $Text); $t1.FontWeight = 'Bold'; $t1.FontSize = 14
@@ -2502,8 +2595,8 @@ function Show-GdSCloseChoiceDialog {
         $btn.Add_Click({ param($s) $stateRef.Choice = [string]$s.Tag; $dlgRef.Close() }.GetNewClosure())
         $btn
     }
-    [void]$panel.Children.Add((& $makeButton "Fermer l'application seulement" "Les serveurs continuent de tourner, ainsi que leurs taches automatiques (redemarrage quotidien, anticrash, sauvegardes)." 'CloseApp' '#2f6f42' $dlg $state $bc))
-    [void]$panel.Children.Add((& $makeButton "Arreter tous les serveurs et fermer" "Arret propre de tous les serveurs (les joueurs seront deconnectes) et pause de leurs automatismes. GDS Jeux se ferme une fois l'arret termine (peut prendre quelques minutes)." 'StopAllAndClose' '#7a2f2f' $dlg $state $bc))
+    [void]$panel.Children.Add((& $makeButton "Fermer l'application seulement" "Les serveurs continuent de tourner, ainsi que leurs taches automatiques (redemarrage quotidien, anticrash, sauvegardes)." 'CloseApp' (Get-GdSThemeColor '#2f6f42' -Role Background) $dlg $state $bc))
+    [void]$panel.Children.Add((& $makeButton "Arreter tous les serveurs et fermer" "Arret propre de tous les serveurs (les joueurs seront deconnectes) et pause de leurs automatismes. GDS Jeux se ferme une fois l'arret termine (peut prendre quelques minutes)." 'StopAllAndClose' (Get-GdSThemeColor '#7a2f2f' -Role Background) $dlg $state $bc))
     $cancel = New-Object System.Windows.Controls.Button
     $cancel.Content = (Get-GdST 'Annuler')
     $cancel.Padding = '12,6'
@@ -2572,13 +2665,13 @@ function Refresh-Dashboard {
         # locale $statusText ecraserait le controle global $StatusText (TextBlock du statut serveur),
         # ce qui faisait planter Refresh-Dashboard des que le serveur actif etait ARK.
         $verStatus = 'statut : verification Steam en cours...'
-        $statusColor = '#9db3a4'
+        $statusColor = (Get-GdSThemeColor '#9db3a4' -Role Foreground)
         if ($info -and $info.UpToDate -eq $true) {
             $verStatus = "statut : a jour (build $($info.InstalledBuild))"
-            $statusColor = '#7ed957'
+            $statusColor = (Get-GdSThemeColor '#7ed957' -Role Foreground)
         } elseif ($info -and $info.UpToDate -eq $false) {
             $verStatus = "statut : MISE A JOUR DISPONIBLE (build $($info.InstalledBuild) -> $($info.LatestBuild))"
-            $statusColor = '#f0ad4e'
+            $statusColor = (Get-GdSThemeColor '#f0ad4e' -Role Foreground)
         } elseif ($info -and $info.InstalledBuild -and -not $info.LatestBuild) {
             $verStatus = "statut : build $($info.InstalledBuild) (dernier build Steam pas encore verifie)"
         }
@@ -2586,7 +2679,7 @@ function Refresh-Dashboard {
         $ActiveServerGameText.Foreground = $statusColor
     } else {
         $ActiveServerGameText.Text = "($activeGameName)"
-        $ActiveServerGameText.Foreground = '#9db3a4'
+        $ActiveServerGameText.Foreground = (Get-GdSThemeColor '#9db3a4' -Role Foreground)
     }
     $status = Get-GdSServerStatus
     $bc = New-Object System.Windows.Media.BrushConverter
@@ -2594,24 +2687,24 @@ function Refresh-Dashboard {
         $readyState = Get-GdSServerReadyStateCached -ServerName (Get-GdSActiveServerName)
         if ($readyState -eq 'Ready') {
             $StatusText.Text = (Get-GdST 'EN MARCHE')
-            $StatusText.Foreground = 'LightGreen'
+            $StatusText.Foreground = (Get-GdSThemeColor 'LightGreen' -Role Foreground)
         } else {
             $StatusText.Text = (Get-GdST 'DEMARRAGE...')
-            $StatusText.Foreground = '#f0ad4e'
+            $StatusText.Foreground = (Get-GdSThemeColor '#f0ad4e' -Role Foreground)
         }
         $PidText.Text = $status.ProcessId
         if ($status.Uptime) {
             $u = $status.Uptime
             $UptimeText.Text = "{0:00}:{1:00}:{2:00}" -f [int]$u.TotalHours, $u.Minutes, $u.Seconds
         }
-        $BtnStart.Background = $bc.ConvertFromString('#7ed957')
+        $BtnStart.Background = $bc.ConvertFromString((Get-GdSThemeColor '#7ed957' -Role Background))
         $BtnStart.IsEnabled = $false
     } else {
         $StatusText.Text = (Get-GdST 'ARRETE')
-        $StatusText.Foreground = 'IndianRed'
+        $StatusText.Foreground = (Get-GdSThemeColor 'IndianRed' -Role Foreground)
         $PidText.Text = '-'
         $UptimeText.Text = '-'
-        $BtnStart.Background = $bc.ConvertFromString('#d9534f')
+        $BtnStart.Background = $bc.ConvertFromString((Get-GdSThemeColor '#d9534f' -Role Background))
         $BtnStart.IsEnabled = $true
     }
 
@@ -3591,8 +3684,8 @@ function Build-GdSDynamicFields {
     $descPopup.AllowsTransparency = $true
     $descPopup.PopupAnimation = 'Fade'
     $descBorder = New-Object System.Windows.Controls.Border
-    $descBorder.Background = '#0f140d'
-    $descBorder.BorderBrush = '#7ed957'
+    $descBorder.Background = (Get-GdSThemeColor '#0f140d' -Role Background)
+    $descBorder.BorderBrush = (Get-GdSThemeColor '#7ed957' -Role Background)
     $descBorder.BorderThickness = 1
     $descBorder.CornerRadius = 6
     $descBorder.Padding = '10,7'
@@ -3600,7 +3693,7 @@ function Build-GdSDynamicFields {
     $descBorder.Margin = '8,0,0,0'
     $descText = New-Object System.Windows.Controls.TextBlock
     $descText.TextWrapping = 'Wrap'
-    $descText.Foreground = '#eef2ee'
+    $descText.Foreground = (Get-GdSThemeColor '#eef2ee' -Role Foreground)
     $descBorder.Child = $descText
     $descPopup.Child = $descBorder
     $TargetPanel.Children.Add($descPopup) | Out-Null
@@ -4986,6 +5079,7 @@ function Show-ArkModSyncDialog {
 </Window>
 '@
     Invoke-GdSLocalizeXaml -Xaml $dlgXaml
+    Invoke-GdSThemeXaml -Xaml $dlgXaml
     $dlgReader = New-Object System.Xml.XmlNodeReader $dlgXaml
     $dlg = [Windows.Markup.XamlReader]::Load($dlgReader)
     $dlg.Owner = $window
@@ -5011,7 +5105,7 @@ function Show-ArkModSyncDialog {
         if (-not $m.Enabled) { $label += '  - desactive' }
         $cb.Content = $label
         $cb.Tag = [string]$m.Id
-        $cb.Foreground = '#eef2ee'
+        $cb.Foreground = (Get-GdSThemeColor '#eef2ee' -Role Foreground)
         $cb.Margin = '0,0,0,4'
         [void]$modsPanel.Children.Add($cb)
     }
@@ -5019,7 +5113,7 @@ function Show-ArkModSyncDialog {
         $cb = New-Object System.Windows.Controls.CheckBox
         $cb.Content = (Get-GdST $(if ($t.Running) { "$($t.Name)  - en marche (redemarrage requis)" } else { "$($t.Name)  - arrete" }))
         $cb.Tag = [string]$t.Name
-        $cb.Foreground = '#eef2ee'
+        $cb.Foreground = (Get-GdSThemeColor '#eef2ee' -Role Foreground)
         $cb.Margin = '0,0,0,4'
         [void]$targetsPanel.Children.Add($cb)
     }
@@ -6782,8 +6876,8 @@ function Update-ServerTabsHighlight {
     if (-not $script:ServerTabButtons) { return }
     $activeName = Get-GdSActiveServerName
     $bc = New-Object System.Windows.Media.BrushConverter
-    $selectedBrush = $bc.ConvertFromString('#2f6f42')
-    $normalBrush = $bc.ConvertFromString('#1c2620')
+    $selectedBrush = $bc.ConvertFromString((Get-GdSThemeColor '#2f6f42' -Role Background))
+    $normalBrush = $bc.ConvertFromString((Get-GdSThemeColor '#1c2620' -Role Background))
     foreach ($name in $script:ServerTabButtons.Keys) {
         $script:ServerTabButtons[$name].Background = if ($name -eq $activeName) { $selectedBrush } else { $normalBrush }
     }
@@ -6974,8 +7068,8 @@ function Build-ServerTabs {
     # --- Rangee 1 : une pastille par jeu ---
     $GameGroupsPanel.Children.Clear()
     $script:GameGroupDots = @{}
-    $expandedBrush  = (New-Object System.Windows.Media.BrushConverter).ConvertFromString('#2f6f42')
-    $collapsedBrush = (New-Object System.Windows.Media.BrushConverter).ConvertFromString('#1c2620')
+    $expandedBrush  = (New-Object System.Windows.Media.BrushConverter).ConvertFromString((Get-GdSThemeColor '#2f6f42' -Role Background))
+    $collapsedBrush = (New-Object System.Windows.Media.BrushConverter).ConvertFromString((Get-GdSThemeColor '#1c2620' -Role Background))
 
     $newServerFromTabs = {
         param([string]$FixedGame)
@@ -7003,7 +7097,7 @@ function Build-ServerTabs {
 
         $groupLabel = New-Object System.Windows.Controls.TextBlock
         $groupLabel.Text = "$(Get-GdSGameDisplayName -Game $gameName) ($($names.Count))"
-        $groupLabel.Foreground = '#f4fff2'
+        $groupLabel.Foreground = (Get-GdSThemeColor '#f4fff2' -Role Foreground)
         $groupLabel.FontSize = 14
         $groupLabel.FontWeight = 'SemiBold'
         $groupLabel.VerticalAlignment = 'Center'
@@ -7030,9 +7124,9 @@ function Build-ServerTabs {
         $groupBtn.MinWidth = 136
         $groupBtn.Margin = '0,0,8,6'
         $groupBtn.BorderThickness = 1
-        $groupBtn.BorderBrush = '#4a5a4d'
+        $groupBtn.BorderBrush = (Get-GdSThemeColor '#4a5a4d' -Role Background)
         $groupBtn.Background = if ($gameName -eq $script:ExpandedGame) { $expandedBrush } else { $collapsedBrush }
-        $groupBtn.Foreground = '#f4fff2'
+        $groupBtn.Foreground = (Get-GdSThemeColor '#f4fff2' -Role Foreground)
         $groupBtn.ToolTip = "$(Get-GdSGameDisplayName -Game $gameName) : $($names.Count) serveur(s)"
         $groupBtn.Add_Click({ Invoke-Safe { Expand-GdSGameGroup -Game $gameName } 'Changement de groupe' }.GetNewClosure())
 
@@ -7046,8 +7140,8 @@ function Build-ServerTabs {
     $addGameBtn.Margin = '0,0,6,0'
     $addGameBtn.FontWeight = 'Bold'
     $addGameBtn.BorderThickness = 0
-    $addGameBtn.Background = '#1c2620'
-    $addGameBtn.Foreground = 'White'
+    $addGameBtn.Background = (Get-GdSThemeColor '#1c2620' -Role Background)
+    $addGameBtn.Foreground = (Get-GdSThemeColor 'White' -Role Foreground)
     $addGameBtn.ToolTip = (Get-GdST 'Nouvelle categorie / nouveau serveur')
     $addGameBtn.Add_Click({ Invoke-Safe { & $newServerFromTabs $null } 'Nouvelle categorie' }.GetNewClosure())
     [void]$GameGroupsPanel.Children.Add($addGameBtn)
@@ -7067,7 +7161,7 @@ function Build-ServerTabs {
 
         $label = New-Object System.Windows.Controls.TextBlock
         $label.Text = $serverName
-        $label.Foreground = 'White'
+        $label.Foreground = (Get-GdSThemeColor 'White' -Role Foreground)
         $label.VerticalAlignment = 'Center'
 
         # Bouton "x" imbrique dans le contenu de l'onglet - un clic dessus ne remonte pas
@@ -7080,7 +7174,7 @@ function Build-ServerTabs {
         $closeBtn.Margin = '8,0,0,0'
         $closeBtn.BorderThickness = 0
         $closeBtn.Background = 'Transparent'
-        $closeBtn.Foreground = '#9db3a4'
+        $closeBtn.Foreground = (Get-GdSThemeColor '#9db3a4' -Role Foreground)
         $closeBtn.ToolTip = (Get-GdST 'Fermer ce profil (le masquer des onglets)')
         $closeBtn.Add_Click({ Invoke-Safe { Close-GdSProfile -Name $serverName } 'Fermeture du profil' }.GetNewClosure())
 
@@ -7095,7 +7189,7 @@ function Build-ServerTabs {
         $tabBtn.Padding = '10,6'
         $tabBtn.Margin = '0,0,4,0'
         $tabBtn.BorderThickness = 0
-        $tabBtn.Background = '#1c2620'
+        $tabBtn.Background = (Get-GdSThemeColor '#1c2620' -Role Background)
 
         $script:ServerTabButtons[$serverName] = $tabBtn
         $script:ServerTabDots[$serverName] = $dot
@@ -7109,8 +7203,8 @@ function Build-ServerTabs {
         $addBtn.Content = '+'
         $addBtn.Padding = '10,6'
         $addBtn.FontWeight = 'Bold'
-        $addBtn.Background = '#1c2620'
-        $addBtn.Foreground = 'White'
+        $addBtn.Background = (Get-GdSThemeColor '#1c2620' -Role Background)
+        $addBtn.Foreground = (Get-GdSThemeColor 'White' -Role Foreground)
         $addBtn.ToolTip = (Get-GdST "Nouveau serveur $(Get-GdSGameDisplayName -Game $script:ExpandedGame)")
         $addBtn.Add_Click({ Invoke-Safe { & $newServerFromTabs $script:ExpandedGame } 'Nouveau serveur' }.GetNewClosure())
         [void]$ServerTabsPanel.Children.Add($addBtn)
@@ -7189,6 +7283,7 @@ function Show-ReopenProfileDialog {
 </Window>
 '@
     Invoke-GdSLocalizeXaml -Xaml $dlgXaml
+    Invoke-GdSThemeXaml -Xaml $dlgXaml
     $dlgReader = New-Object System.Xml.XmlNodeReader $dlgXaml
     $dlg = [Windows.Markup.XamlReader]::Load($dlgReader)
     $dlg.Owner = $window
@@ -7502,6 +7597,7 @@ function Show-NewServerDialog {
 </Window>
 '@
     Invoke-GdSLocalizeXaml -Xaml $dlgXaml
+    Invoke-GdSThemeXaml -Xaml $dlgXaml
     $dlgReader = New-Object System.Xml.XmlNodeReader $dlgXaml
     $dlg = [Windows.Markup.XamlReader]::Load($dlgReader)
     # Au premier lancement, la fenetre principale n'est pas encore affichee : WPF refuse alors
@@ -7952,6 +8048,132 @@ $CmbUiLanguage.Add_SelectionChanged({
         Set-GdSUiLanguage -Language $lang -Root $PSScriptRoot
         $UiLanguageStatusText.Text = 'Redemarre GDS Jeux pour changer la langue. / Restart GDS Jeux to change the language.'
     }
+})
+
+# Apparence : couleurs enregistrees dans ui-settings.json et appliquees au prochain demarrage
+# (comme la langue) ; image de fond, ajustement et visibilite appliques tout de suite.
+$CmbUiTheme                = Get-Ctrl 'CmbUiTheme'
+$CmbUiAccent               = Get-Ctrl 'CmbUiAccent'
+$UiAccentSwatch            = Get-Ctrl 'UiAccentSwatch'
+$BtnUiAccentCustom         = Get-Ctrl 'BtnUiAccentCustom'
+$UiThemeStatusText         = Get-Ctrl 'UiThemeStatusText'
+$CmbUiBackground           = Get-Ctrl 'CmbUiBackground'
+$CmbUiBackgroundFit        = Get-Ctrl 'CmbUiBackgroundFit'
+$SldUiBackgroundOpacity    = Get-Ctrl 'SldUiBackgroundOpacity'
+$UiBackgroundOpacityText   = Get-Ctrl 'UiBackgroundOpacityText'
+$BtnUiAppearanceReset      = Get-Ctrl 'BtnUiAppearanceReset'
+$script:GdSAppearanceLoading = $false
+$script:GdSAppearanceAtStart = Get-GdSAppearanceSettings -Root $PSScriptRoot
+
+function Update-GdSThemeRestartNotice {
+    <# Dit s'il faut redemarrer pour voir les couleurs choisies. #>
+    $now = Get-GdSAppearanceSettings -Root $PSScriptRoot
+    $UiThemeStatusText.Text = if ($now.Theme -ne $script:GdSAppearanceAtStart.Theme -or $now.Accent -ne $script:GdSAppearanceAtStart.Accent) {
+        Get-GdST 'Redemarre GDS Jeux pour voir les nouvelles couleurs.'
+    } else { '' }
+    try { $UiAccentSwatch.Background = (New-Object System.Windows.Media.BrushConverter).ConvertFromString($now.Accent) } catch {}
+}
+
+function Initialize-GdSAppearanceControls {
+    <# Remplit les choix de Parametres > Apparence depuis ui-settings.json. #>
+    $script:GdSAppearanceLoading = $true
+    try {
+        $a = Get-GdSAppearanceSettings -Root $PSScriptRoot
+        $CmbUiTheme.SelectedIndex = $(if ($a.Theme -eq 'clair') { 1 } else { 0 })
+
+        $CmbUiAccent.Items.Clear()
+        $match = $null
+        foreach ($p in @(Get-GdSAccentPresets)) {
+            $item = New-Object System.Windows.Controls.ComboBoxItem
+            $item.Content = (Get-GdST $p.Name); $item.Tag = $p.Hex
+            [void]$CmbUiAccent.Items.Add($item)
+            if ($p.Hex -eq $a.Accent) { $match = $item }
+        }
+        if (-not $match) {
+            $match = New-Object System.Windows.Controls.ComboBoxItem
+            $match.Content = ((Get-GdST 'Personnalisee') + ' ' + $a.Accent); $match.Tag = $a.Accent
+            [void]$CmbUiAccent.Items.Add($match)
+        }
+        $CmbUiAccent.SelectedItem = $match
+
+        $CmbUiBackground.Items.Clear()
+        $choices = @([PSCustomObject]@{ File = 'auto'; Name = (Get-GdST 'Selon le jeu du serveur') })
+        $choices += @(Get-GdSBackgroundImageChoices -Root $PSScriptRoot)
+        $choices += [PSCustomObject]@{ File = 'aucune'; Name = (Get-GdST 'Aucune image') }
+        foreach ($c in $choices) {
+            $item = New-Object System.Windows.Controls.ComboBoxItem
+            $item.Content = $c.Name; $item.Tag = $c.File
+            [void]$CmbUiBackground.Items.Add($item)
+            if ($c.File -eq $a.Background) { $CmbUiBackground.SelectedItem = $item }
+        }
+
+        foreach ($item in $CmbUiBackgroundFit.Items) { if ([string]$item.Tag -eq $a.BackgroundFit) { $CmbUiBackgroundFit.SelectedItem = $item } }
+        $SldUiBackgroundOpacity.Value = $a.BackgroundOpacity
+        $UiBackgroundOpacityText.Text = "$($a.BackgroundOpacity) %"
+    } finally { $script:GdSAppearanceLoading = $false }
+    Update-GdSThemeRestartNotice
+}
+
+Initialize-GdSAppearanceControls
+
+$CmbUiTheme.Add_SelectionChanged({
+    Invoke-Safe {
+        if ($script:GdSAppearanceLoading -or $null -eq $CmbUiTheme.SelectedItem) { return }
+        Set-GdSUiSettingValue -Name 'Theme' -Value ([string]$CmbUiTheme.SelectedItem.Tag) -Root $PSScriptRoot
+        Update-GdSThemeRestartNotice
+    } 'Theme'
+})
+$CmbUiAccent.Add_SelectionChanged({
+    Invoke-Safe {
+        if ($script:GdSAppearanceLoading -or $null -eq $CmbUiAccent.SelectedItem) { return }
+        Set-GdSUiSettingValue -Name 'AccentColor' -Value ([string]$CmbUiAccent.SelectedItem.Tag) -Root $PSScriptRoot
+        Update-GdSThemeRestartNotice
+    } 'Couleur'
+})
+$BtnUiAccentCustom.Add_Click({
+    Invoke-Safe {
+        $dlg = New-Object System.Windows.Forms.ColorDialog
+        $dlg.FullOpen = $true
+        $cur = (Get-GdSAppearanceSettings -Root $PSScriptRoot).Accent
+        $dlg.Color = [System.Drawing.ColorTranslator]::FromHtml($cur)
+        if ($dlg.ShowDialog() -ne [System.Windows.Forms.DialogResult]::OK) { return }
+        $hex = ('#{0:x2}{1:x2}{2:x2}' -f $dlg.Color.R, $dlg.Color.G, $dlg.Color.B)
+        Set-GdSUiSettingValue -Name 'AccentColor' -Value $hex -Root $PSScriptRoot
+        Initialize-GdSAppearanceControls
+    } 'Autre couleur'
+})
+$CmbUiBackground.Add_SelectionChanged({
+    Invoke-Safe {
+        if ($script:GdSAppearanceLoading -or $null -eq $CmbUiBackground.SelectedItem) { return }
+        Set-GdSUiSettingValue -Name 'Background' -Value ([string]$CmbUiBackground.SelectedItem.Tag) -Root $PSScriptRoot
+        Update-GameThemeAssets
+    } 'Image de fond'
+})
+$CmbUiBackgroundFit.Add_SelectionChanged({
+    Invoke-Safe {
+        if ($script:GdSAppearanceLoading -or $null -eq $CmbUiBackgroundFit.SelectedItem) { return }
+        Set-GdSUiSettingValue -Name 'BackgroundFit' -Value ([string]$CmbUiBackgroundFit.SelectedItem.Tag) -Root $PSScriptRoot
+        Update-GdSBackgroundLayout
+    } 'Ajustement de l image'
+})
+$SldUiBackgroundOpacity.Add_ValueChanged({
+    # Sans Invoke-Safe (sablier) : appele a chaque cran pendant qu'on glisse.
+    if ($script:GdSAppearanceLoading) { return }
+    try {
+        $v = [int]$SldUiBackgroundOpacity.Value
+        $UiBackgroundOpacityText.Text = "$v %"
+        Set-GdSUiSettingValue -Name 'BackgroundOpacity' -Value $v -Root $PSScriptRoot
+        Update-GdSBackgroundLayout
+    } catch { Set-GlobalStatus ("Visibilite de l'image : " + $_.Exception.Message) $true }
+})
+$BtnUiAppearanceReset.Add_Click({
+    Invoke-Safe {
+        foreach ($k in @(@('Theme', 'sombre'), @('AccentColor', '#7ed957'), @('Background', 'auto'), @('BackgroundFit', 'coin'), @('BackgroundOpacity', 16))) {
+            Set-GdSUiSettingValue -Name $k[0] -Value $k[1] -Root $PSScriptRoot
+        }
+        Initialize-GdSAppearanceControls
+        Update-GameThemeAssets
+    } 'Apparence d origine'
 })
 
 $BtnExportSettings.Add_Click({

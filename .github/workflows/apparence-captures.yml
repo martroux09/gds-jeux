@@ -1,0 +1,21 @@
+# Captures de la fenetre principale avec plusieurs apparences (Parametres > Apparence).
+# Aucun reglage ni serveur touche : tools\Capture-GdSApparence.ps1 charge seulement le XAML.
+name: Captures apparence
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [apparence]
+
+jobs:
+  captures:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Captures
+        shell: powershell
+        run: .\tools\Capture-GdSApparence.ps1 -OutDir "$env:RUNNER_TEMP\captures-apparence"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: captures-apparence
+          path: ${{ runner.temp }}/captures-apparence
