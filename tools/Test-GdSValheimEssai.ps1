@@ -83,6 +83,9 @@ $cfg = (Get-GdSConfigFor -ServerName $name).Config
 Write-Host "Pret : $ready"
 Write-Host "Ligne 'Game server connected' dans le journal : $([bool](Select-String -LiteralPath $logPath -Pattern 'Game server connected' -SimpleMatch -Quiet -ErrorAction SilentlyContinue))"
 Write-Host "Requete Steam (port $([int]$cfg.Port + 1)) : $(& $adapter.TestResponsive $cfg)"
+Start-Sleep -Seconds 30
+Write-Host "Requete Steam 30 s plus tard : $(& $adapter.TestResponsive $cfg) (port $([int]$cfg.Port + 1)) / port de jeu $($cfg.Port) : $(Test-GdSUdpA2SInfoResponse -Port ([int]$cfg.Port))"
+Get-NetUDPEndpoint -OwningProcess (@(Get-Process valheim_server -ErrorAction SilentlyContinue).Id) -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "    UDP ecoute : $($_.LocalAddress):$($_.LocalPort)" }
 Write-Host "Joueurs : $(& $adapter.GetPlayerCount $cfg)"
 $info = Get-GdSUdpA2SInfo -Port ([int]$cfg.Port + 1)
 if ($info) { Write-Host "Nom annonce : $($info.Name) ($($info.Players)/$($info.MaxPlayers))" }
@@ -94,6 +97,7 @@ $stop = Stop-GdSServerFor -ServerName $name -Graceful -WaitSeconds 60
 Write-Host $stop.Message
 Show-LogTail $logPath 25
 if ($stop.Message -ne 'Serveur arrete proprement (API).') { throw "L'arret n'a pas ete propre : $($stop.Message)" }
+Get-ChildItem -LiteralPath (Join-Path $serverDir 'saves') -Recurse -Force | ForEach-Object { Write-Host ("    {0} ({1} octets)" -f $_.FullName.Substring($serverDir.Length), $(if ($_.PSIsContainer) { '-' } else { $_.Length })) }
 foreach ($f in @($worldDb, $worldFwl)) {
     if (-not (Test-Path -LiteralPath $f) -or (Get-Item -LiteralPath $f).Length -le 0) { throw "Monde non sauvegarde : $f" }
     Write-Host ("Monde sauvegarde : {0} ({1:N0} octets)" -f (Split-Path -Leaf $f), (Get-Item -LiteralPath $f).Length)
