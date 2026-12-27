@@ -2238,21 +2238,24 @@ $script:GameAdapters = @{
         }
 
         TestResponsive = {
-            <# Le port de requete Steam est Port+1. Avec le mode multiplateforme (crossplay,
-               PlayFab), le serveur ne repond plus aux requetes Steam : on ne peut alors rien
-               verifier de plus que le processus lui-meme. #>
+            <# Le port de requete Steam est Port+1 (requete A2S) ; avec le mode multiplateforme
+               (PlayFab) ou un serveur prive, seul le journal du serveur dit qu'il est pret. #>
             param($cfg)
-            if (ConvertTo-GdSValheimBool $cfg.Crossplay) { return $true }
-            if (-not $cfg.Port) { return $false }
-            Test-GdSUdpA2SInfoResponse -Port ([int]$cfg.Port + 1) -TimeoutMs 800
+            if (-not (ConvertTo-GdSValheimBool $cfg.Crossplay) -and $cfg.Port -and (Test-GdSUdpA2SInfoResponse -Port ([int]$cfg.Port + 1) -TimeoutMs 800)) { return $true }
+            # Vu a l'essai (2026-12-27, serveur prive -public 0) : le serveur ne repond pas a la
+            # requete Steam meme quand il est pret. Repli : la ligne "Game server connected" de la
+            # session en cours (journal ecrit apres le lancement du processus).
+            Test-GdSValheimLogReady -Cfg $cfg
         }
 
         GetPlayerCount = {
             param($cfg)
-            if (ConvertTo-GdSValheimBool $cfg.Crossplay) { return 0 }
+            # Sans reponse Steam (multiplateforme, serveur prive) le nombre est inconnu : une
+            # erreur ici donne "inconnu" a l'appelant (Get-GdSPlayerCount), jamais un faux 0.
+            if (ConvertTo-GdSValheimBool $cfg.Crossplay) { throw 'Nombre de joueurs inconnu en multiplateforme.' }
             $info = Get-GdSUdpA2SInfo -Port ([int]$cfg.Port + 1) -TimeoutMs 1500
-            if ($info) { return [int]$info.Players }
-            0
+            if (-not $info) { throw 'Le serveur ne repond pas a la requete Steam.' }
+            [int]$info.Players
         }
 
         GetPlayers = {
@@ -2304,19 +2307,22 @@ $script:GameAdapters = @{
         }
 
         GetWorldSaveFiles = {
-            <# <savedir>\worlds_local\<Monde>.db (le monde) et <Monde>.fwl (ses meta-donnees : graine,
-               nom). Les deux sont necessaires pour recharger le monde. Les listes admins/bannis
-               vivent a la racine du savedir. #>
+            <# Format Valheim 1.0 (vu en vrai a l'essai du 2026-12-27) : un DOSSIER par monde,
+               <savedir>\worlds_local\<Monde>\, avec _main.<N>.db2 (le monde), _main.<N>.fwl2
+               (graine, nom), _main.<N>.chunks, des *.chunk et _main.<N>.ok ; N augmente a chaque
+               sauvegarde du jeu. Les fichiers principaux verifies sont ceux du N le plus recent ;
+               tout le dossier part dans PlayerFiles, pour qu'une restauration remette exactement
+               le jeu de fichiers sauvegarde (et retire les sauvegardes plus recentes, sinon le jeu
+               les chargerait). Ancien format (<Monde>.db + <Monde>.fwl) gere s'il est la. #>
             param($cfg)
-            $saveDir = Get-GdSValheimSaveDir -Cfg $cfg
-            $world = if ($cfg.WorldName) { [string]$cfg.WorldName } else { 'Dedicated' }
-            [PSCustomObject]@{
-                SourceDir         = (Join-Path $saveDir 'worlds_local')
-                MainFiles         = @("$world.db", "$world.fwl")
-                PlayerFilesDir    = $saveDir
-                PlayerFilesFilter = @('adminlist.txt', 'bannedlist.txt', 'permittedlist.txt')
-                PlayerFilesFlat   = $true
-            }
+            Get-GdSValheimSaveDescription -Cfg $cfg
+        }
+
+        GetSaveFilesFromBackup = {
+            <# Meme description, mais avec le N de la sauvegarde ouverte (et non celui du monde
+               actuel, souvent plus recent) - voir Resolve-GdSBackupSaveFiles. #>
+            param($cfg, $backupFolder)
+            Get-GdSValheimSaveDescription -Cfg $cfg -ScanDir $backupFolder
         }
 
         TestSaveFileValid = {
@@ -6453,6 +6459,7 @@ function Test-GdSBackupIntegrity {
         $cfg = Get-GdSConfig
         $adapter = Get-GdSGameAdapter
         $save = Get-GdSWorldSaveFilesForConfig -ServerName (Get-GdSActiveServerName) -Config $cfg -Adapter $adapter
+        $save = Resolve-GdSBackupSaveFiles -Adapter $adapter -Config $cfg -Save $save -BackupFolder $work.Path
 
         foreach ($f in $save.MainFiles) {
             $filePath = Join-Path $work.Path $f
@@ -6521,6 +6528,7 @@ function Restore-GdSBackup {
     $save = Get-GdSWorldSaveFilesForConfig -ServerName (Get-GdSActiveServerName) -Config $cfg -Adapter $adapter
     $work = Get-GdSBackupWorkingFolder -EntryPath $BackupPath
     try {
+        $save = Resolve-GdSBackupSaveFiles -Adapter $adapter -Config $cfg -Save $save -BackupFolder $work.Path
         $primaryFile = $save.MainFiles | Select-Object -First 1
         if (-not (Test-Path (Join-Path $work.Path $primaryFile))) {
             throw "Sauvegarde invalide ($primaryFile manquant) : $BackupPath"
@@ -7888,6 +7896,78 @@ function Get-GdSValheimSaveDir {
     param($Cfg)
     if ($Cfg.PSObject.Properties['SaveDir'] -and $Cfg.SaveDir) { return [string]$Cfg.SaveDir }
     Join-Path $Cfg.ServerDir 'saves'
+}
+
+function Get-GdSValheimSaveDescription {
+    <# Description des fichiers du monde Valheim pour New-GdSBackup/Restore-GdSBackup (voir
+       l'adaptateur Valheim, GetWorldSaveFiles). -ScanDir : dossier ou chercher le N le plus
+       recent (par defaut le dossier du monde ; pour une restauration, le dossier de la
+       sauvegarde). #>
+    param($Cfg, [string]$ScanDir)
+    $saveDir = Get-GdSValheimSaveDir -Cfg $Cfg
+    $world = if ($Cfg.WorldName) { [string]$Cfg.WorldName } else { 'Dedicated' }
+    $worldsDir = Join-Path $saveDir 'worlds_local'
+    $worldDir = Join-Path $worldsDir $world
+    if (-not $ScanDir) { $ScanDir = $worldDir }
+
+    $legacyDb = Join-Path $worldsDir "$world.db"
+    $hasNew = (Test-Path -LiteralPath $ScanDir) -and @(Get-ChildItem -LiteralPath $ScanDir -Filter '_main.*.db2' -File -ErrorAction SilentlyContinue).Count -gt 0
+    if (-not $hasNew -and -not $PSBoundParameters.ContainsKey('ScanDir') -and (Test-Path -LiteralPath $legacyDb)) {
+        return [PSCustomObject]@{
+            SourceDir         = $worldsDir
+            MainFiles         = @("$world.db", "$world.fwl")
+            PlayerFilesDir    = $worldsDir
+            PlayerFilesFilter = @("$world.db", "$world.fwl", "$world.db.old", "$world.fwl.old")
+            PlayerFilesFlat   = $true
+        }
+    }
+    if (-not $hasNew -and $PSBoundParameters.ContainsKey('ScanDir') -and (Test-Path -LiteralPath (Join-Path $ScanDir "$world.db"))) {
+        return [PSCustomObject]@{
+            SourceDir         = $worldsDir
+            MainFiles         = @("$world.db", "$world.fwl")
+            PlayerFilesDir    = $worldsDir
+            PlayerFilesFilter = @("$world.db", "$world.fwl", "$world.db.old", "$world.fwl.old")
+            PlayerFilesFlat   = $true
+        }
+    }
+
+    $number = 1
+    if ($hasNew) {
+        $numbers = @(Get-ChildItem -LiteralPath $ScanDir -Filter '_main.*.db2' -File -ErrorAction SilentlyContinue | ForEach-Object {
+            if ($_.Name -match '^_main\.(\d+)\.db2$') { [int]$Matches[1] }
+        })
+        if ($numbers.Count) { $number = ($numbers | Measure-Object -Maximum).Maximum }
+    }
+    [PSCustomObject]@{
+        SourceDir         = $worldDir
+        MainFiles         = @("_main.$number.db2", "_main.$number.fwl2")
+        PlayerFilesDir    = $worldDir
+        PlayerFilesFilter = @('_main.*', '*.chunk')
+        PlayerFilesFlat   = $true
+    }
+}
+
+function Resolve-GdSBackupSaveFiles {
+    <# Fichiers principaux a chercher DANS une sauvegarde ouverte. Pour la plupart des jeux, les
+       memes noms que le monde actuel. Un adaptateur dont les noms changent a chaque sauvegarde
+       du jeu (Valheim : _main.<N>.db2) fournit GetSaveFilesFromBackup. #>
+    param([Parameter(Mandatory)]$Adapter, [Parameter(Mandatory)]$Config, [Parameter(Mandatory)]$Save, [Parameter(Mandatory)][string]$BackupFolder)
+    if ($Adapter.ContainsKey('GetSaveFilesFromBackup')) { return (& $Adapter.GetSaveFilesFromBackup $Config $BackupFolder) }
+    $Save
+}
+
+function Test-GdSValheimLogReady {
+    <# $true si valheim_server.exe tourne et que le journal de CETTE session (ecrit apres le
+       lancement du processus) contient "Game server connected". #>
+    param($Cfg)
+    $proc = @(Get-GdSServerProcesses -ServerDir $Cfg.ServerDir | Where-Object { $_.Name -eq 'valheim_server.exe' }) | Select-Object -First 1
+    if (-not $proc) { return $false }
+    $log = Get-GdSValheimLogPath -Cfg $Cfg
+    if (-not (Test-Path -LiteralPath $log)) { return $false }
+    try {
+        if ($proc.CreationDate -and (Get-Item -LiteralPath $log).LastWriteTime -lt $proc.CreationDate) { return $false }
+    } catch {}
+    [bool](Select-String -LiteralPath $log -Pattern 'Game server connected' -SimpleMatch -Quiet)
 }
 
 function Get-GdSValheimLogPath {

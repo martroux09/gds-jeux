@@ -77,8 +77,11 @@ function Wait-Ready([int]$Minutes) {
 
 $adapter = Get-GdSGameAdapterForEntry -Entry ([PSCustomObject]@{ Game = 'Valheim' })
 $logPath = Join-Path $serverDir 'valheim_server.log'
-$worldDb = Join-Path $serverDir "saves\worlds_local\$($cfg.WorldName).db"
-$worldFwl = Join-Path $serverDir "saves\worlds_local\$($cfg.WorldName).fwl"
+$worldDir = Join-Path $serverDir "saves\worlds_local\$($cfg.WorldName)"
+function Get-WorldNumber {
+    $n = @(Get-ChildItem -LiteralPath $worldDir -Filter '_main.*.db2' -File -ErrorAction SilentlyContinue | ForEach-Object { if ($_.Name -match '^_main\.(\d+)\.db2$') { [int]$Matches[1] } })
+    if ($n.Count) { ($n | Measure-Object -Maximum).Maximum } else { 0 }
+}
 
 Step 'Demarrage'
 $start = Start-GdSServerFor -ServerName $name
@@ -104,10 +107,13 @@ Write-Host $stop.Message
 Show-LogTail $logPath 25
 if ($stop.Message -ne 'Serveur arrete proprement (API).') { throw "L'arret n'a pas ete propre : $($stop.Message)" }
 Get-ChildItem -LiteralPath (Join-Path $serverDir 'saves') -Recurse -Force | ForEach-Object { Write-Host ("    {0} ({1} octets)" -f $_.FullName.Substring($serverDir.Length), $(if ($_.PSIsContainer) { '-' } else { $_.Length })) }
-foreach ($f in @($worldDb, $worldFwl)) {
-    if (-not (Test-Path -LiteralPath $f) -or (Get-Item -LiteralPath $f).Length -le 0) { throw "Monde non sauvegarde : $f" }
-    Write-Host ("Monde sauvegarde : {0} ({1:N0} octets)" -f (Split-Path -Leaf $f), (Get-Item -LiteralPath $f).Length)
+$save = & $adapter.GetWorldSaveFiles $cfg
+foreach ($f in @($save.MainFiles)) {
+    $path = Join-Path $save.SourceDir $f
+    if (-not (Test-Path -LiteralPath $path) -or (Get-Item -LiteralPath $path).Length -le 0) { throw "Monde non sauvegarde : $path" }
+    Write-Host ("Monde sauvegarde : {0} ({1:N0} octets)" -f $f, (Get-Item -LiteralPath $path).Length)
 }
+$firstNumber = Get-WorldNumber
 
 Step 'Sauvegarde GDS Jeux'
 Set-GdSActiveServer -Name $name
@@ -117,14 +123,28 @@ Write-Host "Sauvegarde : $($backup.Success) - $($backup.Path)"
 if (-not $backup.Success) { $backup | Format-List | Out-String | Write-Host; throw 'Sauvegarde en echec.' }
 
 Step 'Second demarrage sur le meme monde'
-$dbBefore = (Get-Item -LiteralPath $worldDb).LastWriteTimeUtc
 $start = Start-GdSServerFor -ServerName $name
 if (-not $start.Success) { throw "Second demarrage refuse : $($start.Message)" }
 if (-not (Wait-Ready 8)) { Show-LogTail $logPath 60; throw "Pas pret au second demarrage." }
-Select-String -LiteralPath $logPath -Pattern 'world', 'World' -SimpleMatch | Select-Object -First 12 | ForEach-Object { Write-Host "    $($_.Line)" }
+Select-String -LiteralPath $logPath -Pattern 'Load world', 'missing', 'Loading' -SimpleMatch | Select-Object -First 8 | ForEach-Object { Write-Host "    $($_.Line)" }
 $stop = Stop-GdSServerFor -ServerName $name -Graceful -WaitSeconds 60
 Write-Host $stop.Message
 if ($stop.Message -ne 'Serveur arrete proprement (API).') { throw "Second arret pas propre : $($stop.Message)" }
-Write-Host "Monde reecrit a l'arret : $((Get-Item -LiteralPath $worldDb).LastWriteTimeUtc -gt $dbBefore)"
+$secondNumber = Get-WorldNumber
+$saveLine = @(Select-String -LiteralPath $logPath -Pattern 'Save number (\d+)' | Select-Object -Last 1)
+Write-Host "Numero de sauvegarde du jeu : $firstNumber puis $secondNumber ($($saveLine.Line))"
+if ($secondNumber -le $firstNumber) { throw 'Le second arret aurait du ecrire une sauvegarde plus recente du meme monde.' }
+Get-ChildItem -LiteralPath $worldDir -File | ForEach-Object { Write-Host "    $($_.Name) ($($_.Length) octets)" }
+
+Step 'Retour a la premiere sauvegarde GDS Jeux'
+$restore = Restore-GdSBackup -BackupPath $backup.Path
+Write-Host "Restauration : $($restore.Success)"
+Get-ChildItem -LiteralPath $worldDir -File | ForEach-Object { Write-Host "    $($_.Name) ($($_.Length) octets)" }
+if ((Get-WorldNumber) -ne $firstNumber) { throw "Apres restauration, le monde devrait etre la sauvegarde $firstNumber (trouve $(Get-WorldNumber))." }
+$start = Start-GdSServerFor -ServerName $name
+if (-not $start.Success -or -not (Wait-Ready 8)) { Show-LogTail $logPath 60; throw 'Pas pret apres la restauration.' }
+$stop = Stop-GdSServerFor -ServerName $name -Graceful -WaitSeconds 60
+Write-Host $stop.Message
+Write-Host "Apres la restauration, le jeu a ecrit la sauvegarde $(Get-WorldNumber) (restauree : $firstNumber)"
 
 Step 'ESSAI VALHEIM WINDOWS REUSSI'

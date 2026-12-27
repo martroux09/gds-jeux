@@ -152,14 +152,42 @@ Describe 'GdSJeuxCore - adaptateur Valheim (2026-12-27)' {
     }
 
     Context 'Sauvegardes et listes' {
-        It "decrit le monde (.db + .fwl) dans le savedir et les listes a la racine" {
+        It "decrit le dossier du monde Valheim 1.0 (_main.N.db2/.fwl2, N le plus recent)" {
             $cfg = New-ValheimTestConfig -Name 'save-files'
+            $worldDir = Join-Path (Join-Path (Join-Path $cfg.ServerDir 'saves') 'worlds_local') 'Monde1'
+            New-Item -ItemType Directory -Path $worldDir -Force | Out-Null
+            foreach ($n in @('_main.2.db2', '_main.2.fwl2', '_main.10.db2', '_main.10.fwl2', '_main.10.ok', '00_00__0_1.chunk')) {
+                Set-Content -LiteralPath (Join-Path $worldDir $n) -Value 'x'
+            }
             $save = & $adapter.GetWorldSaveFiles $cfg
-            $save.SourceDir | Should Be (Join-Path (Join-Path $cfg.ServerDir 'saves') 'worlds_local')
-            ($save.MainFiles -join ',') | Should Be 'Monde1.db,Monde1.fwl'
-            $save.PlayerFilesDir | Should Be (Join-Path $cfg.ServerDir 'saves')
-            ($save.PlayerFilesFilter -contains 'bannedlist.txt') | Should Be $true
+            $save.SourceDir | Should Be $worldDir
+            ($save.MainFiles -join ',') | Should Be '_main.10.db2,_main.10.fwl2'
+            $save.PlayerFilesDir | Should Be $worldDir
+            ($save.PlayerFilesFilter -join ',') | Should Be '_main.*,*.chunk'
             $save.PlayerFilesFlat | Should Be $true
+        }
+
+        It "une sauvegarde ouverte donne SON numero, pas celui du monde actuel" {
+            $cfg = New-ValheimTestConfig -Name 'save-backup'
+            $backupDir = Join-Path $cfg.ServerDir 'backup-ouverte'
+            New-Item -ItemType Directory -Path $backupDir -Force | Out-Null
+            Set-Content -LiteralPath (Join-Path $backupDir '_main.3.db2') -Value 'x'
+            $current = & $adapter.GetWorldSaveFiles $cfg
+            $resolved = Resolve-GdSBackupSaveFiles -Adapter $adapter -Config $cfg -Save $current -BackupFolder $backupDir
+            ($resolved.MainFiles -join ',') | Should Be '_main.3.db2,_main.3.fwl2'
+            $other = Get-GdSGameAdapterForEntry -Entry ([PSCustomObject]@{ Game = 'Rust' })
+            $same = [PSCustomObject]@{ MainFiles = @('a.sav') }
+            (Resolve-GdSBackupSaveFiles -Adapter $other -Config $cfg -Save $same -BackupFolder $backupDir).MainFiles | Should Be 'a.sav'
+        }
+
+        It "garde l'ancien format (<Monde>.db + .fwl) s'il est la" {
+            $cfg = New-ValheimTestConfig -Name 'save-legacy'
+            $worlds = Join-Path (Join-Path $cfg.ServerDir 'saves') 'worlds_local'
+            New-Item -ItemType Directory -Path $worlds -Force | Out-Null
+            Set-Content -LiteralPath (Join-Path $worlds 'Monde1.db') -Value 'x'
+            $save = & $adapter.GetWorldSaveFiles $cfg
+            $save.SourceDir | Should Be $worlds
+            ($save.MainFiles -join ',') | Should Be 'Monde1.db,Monde1.fwl'
         }
 
         It "un fichier de monde vide est refuse, un fichier non vide accepte" {

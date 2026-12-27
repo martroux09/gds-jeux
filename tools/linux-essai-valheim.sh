@@ -88,9 +88,12 @@ arreter() {
 etape "Arret propre (Ctrl+C)"
 arreter
 tail -n 20 "$LOG" || true
-MONDE="$HOME/serveurs/Valheim1/saves/worlds_local"
+MONDE="$HOME/serveurs/Valheim1/saves/worlds_local/Valheim1"
 ls -la "$MONDE"
-[ -s "$MONDE/Valheim1.db" ] && [ -s "$MONDE/Valheim1.fwl" ] || { echo "Monde non sauvegarde"; exit 1; }
+numero() { ls "$MONDE" 2>/dev/null | sed -n 's/^_main\.\([0-9]*\)\.db2$/\1/p' | sort -n | tail -1; }
+N1="$(numero)"
+[ -n "$N1" ] && [ -s "$MONDE/_main.$N1.db2" ] && [ -s "$MONDE/_main.$N1.fwl2" ] || { echo "Monde non sauvegarde"; exit 1; }
+echo "Monde sauvegarde : _main.$N1.db2"
 
 etape "Sauvegarde"
 id="$(api POST /api/profiles/Valheim1/action '{"action": "backup"}' | python3 -c 'import json,sys; print(json.load(sys.stdin)["job"])')"
@@ -98,7 +101,6 @@ attendre_tache "$id" 5
 api GET /api/profiles/Valheim1/backups | head -c 400; echo
 
 etape "Second demarrage sur le meme monde"
-avant="$(stat -c %Y "$MONDE/Valheim1.db")"
 id="$(api POST /api/profiles/Valheim1/action '{"action": "start"}' | python3 -c 'import json,sys; print(json.load(sys.stdin)["job"])')"
 attendre_tache "$id" 10
 fin=$(( $(date +%s) + 300 ))
@@ -108,6 +110,8 @@ until [ "$(etat)" = "active True" ]; do
 done
 sleep 5
 arreter
-[ "$(stat -c %Y "$MONDE/Valheim1.db")" -ge "$avant" ] && echo "Meme monde recharge et resauvegarde"
+N2="$(numero)"
+echo "Sauvegarde du jeu : $N1 puis $N2"
+[ "$N2" -gt "$N1" ] || { echo "Le meme monde aurait du etre recharge puis resauvegarde"; exit 1; }
 
 etape "ESSAI VALHEIM LINUX REUSSI"

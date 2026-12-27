@@ -421,13 +421,28 @@ def test_valheim_bannis_et_sauvegarde(tmp_path):
     assert [b["id"] for b in a.banlist(p)] == ["Steam_76561198000000002"]
     with pytest.raises(ValueError):
         a.ban(p, "pas bon;", "")
-    world = a.save_dir(p) / "worlds_local"
-    put(world / "s1.db", "monde")
-    put(world / "s1.fwl", "meta")
-    srcs = {x.name for x in a.backup_sources(p)}
-    assert {"s1.db", "s1.fwl", "bannedlist.txt"} <= srcs
+    world = a.save_dir(p) / "worlds_local" / "s1"
+    put(world / "_main.1.db2", "monde")
+    put(world / "_main.1.fwl2", "meta")
+    put(world / "00_00__0_1.chunk", "c")
+    assert a.backup_sources(p) == [world]
     info = backups.create(p, a, log=quiet)
     assert info
+    # un monde plus recent ne doit pas survivre a la restauration (le jeu chargerait le plus recent)
+    put(world / "_main.2.db2", "plus recent")
+    a.before_restore(p)
+    assert not world.exists()
+
+
+def test_valheim_pret_selon_le_journal(tmp_path):
+    a, p = make("valheim", tmp_path)
+    log = a.log_path(p)
+    put(log, "Load world: s1\nGame server connected\n")
+    a.before_start(p)  # l'ancien journal est mis de cote : il dirait « pret » trop tot
+    assert not log.exists() and log.with_name(log.name + ".1").exists()
+    assert a.is_ready(p) is False
+    put(log, "Load world: s1\n12/27/2026 19:28:44: Game server connected\n")
+    assert a.is_ready(p) is True
 
 
 def test_valheim_lecture_a2s():

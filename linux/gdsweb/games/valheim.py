@@ -133,9 +133,12 @@ class ValheimAdapter(GameAdapter):
         return Path(p["server_dir"]) / "saves"
 
     def world_files(self, p: dict) -> list[Path]:
+        """Valheim 1.0 (vu a l'essai du 2026-12-27) : un dossier par monde, worlds_local/<Monde>/
+        (_main.<N>.db2, .fwl2, .chunks, .ok et des *.chunk, N augmente a chaque sauvegarde).
+        Ancien format : <Monde>.db + <Monde>.fwl a cote."""
         world = p["fields"].get("WorldName") or "Dedicated"
         d = self.save_dir(p) / "worlds_local"
-        return [d / f"{world}.db", d / f"{world}.fwl"]
+        return [d / world, d / f"{world}.db", d / f"{world}.fwl"]
 
     def log_path(self, p: dict) -> Path:
         return config.LOGS_DIR / f"{p['name']}.console.log"
@@ -177,9 +180,6 @@ class ValheimAdapter(GameAdapter):
         return StartSpec(exe=str(self.exe(p)), args=args + split_args(f.get("ExtraArgs")), cwd=str(root),
                          env=env, log_path=str(self.log_path(p)))
 
-    def before_start(self, p: dict) -> None:
-        self.save_dir(p).mkdir(parents=True, exist_ok=True)
-
     def stop_graceful(self, p: dict, log) -> bool:
         """Ctrl+C (SIGINT) = arret propre officiel : Valheim sauvegarde le monde puis quitte."""
         pids = process.processes_in(self.install_dir(p))
@@ -189,10 +189,19 @@ class ValheimAdapter(GameAdapter):
         log("Ctrl+C envoye : Valheim sauvegarde le monde puis s'arrete.")
         return True
 
+    def before_start(self, p: dict) -> None:
+        self.save_dir(p).mkdir(parents=True, exist_ok=True)
+        # le journal de la session precedente dirait « pret » trop tot
+        log = self.log_path(p)
+        if log.exists():
+            log.replace(log.with_name(log.name + ".1"))
+
     def is_ready(self, p: dict) -> bool:
-        if p["fields"].get("Crossplay"):
-            return any("Game server connected" in x for x in config.tail(self.log_path(p), 400))
-        return net.a2s_info(int(p["fields"]["Port"]) + 1)
+        """Vu a l'essai : un serveur prive (-public 0) ne repond pas a la requete Steam, meme
+        pret. La ligne « Game server connected » du journal de la session fait foi."""
+        if not p["fields"].get("Crossplay") and net.a2s_info(int(p["fields"]["Port"]) + 1):
+            return True
+        return any("Game server connected" in x for x in config.tail(self.log_path(p), 2000))
 
     def player_count(self, p: dict) -> int | None:
         if p["fields"].get("Crossplay"):
@@ -221,4 +230,14 @@ class ValheimAdapter(GameAdapter):
 
     # ---------- sauvegardes ----------
     def backup_sources(self, p: dict) -> list[Path]:
-        return [x for x in [*self.world_files(p), *(self.save_dir(p) / n for n in LISTS)] if x.exists()]
+        return [x for x in self.world_files(p) if x.exists()]
+
+    def before_restore(self, p: dict) -> None:
+        """Le jeu charge la sauvegarde _main.<N> la plus recente : sans ce menage, un monde plus
+        recent que la sauvegarde restauree resterait celui qui charge."""
+        import shutil
+        for x in self.world_files(p):
+            if x.is_dir():
+                shutil.rmtree(x)
+            elif x.exists():
+                x.unlink()
