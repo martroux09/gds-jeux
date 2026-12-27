@@ -2,7 +2,7 @@
 
 ## Prochaine version (pas encore publiée)
 
-- Nouveau jeu : **Valheim** (Windows et Linux). Serveur gratuit installé par SteamCMD, nom du
+- Nouveau jeu, **expérimental** : **Valheim** (Windows et Linux). Serveur gratuit installé par SteamCMD, nom du
   monde, mot de passe, liste publique, multiplateforme, preset de difficulté ; arrêt propre par
   Ctrl+C (le monde est sauvegardé) ; sauvegardes et restauration du monde (format Valheim 1.0).
 - Version Linux : SteamCMD refait un essai quand la toute première installation répond « Missing

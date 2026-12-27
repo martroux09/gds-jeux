@@ -931,5 +931,6 @@
   "Valheim : port de jeu invalide (1 a 65534, le jeu utilise aussi le port suivant).": "Valheim: invalid game port (1 to 65534, the game also uses the next port).",
   "Serveur Linux natif et gratuit. Le mot de passe (5 caracteres minimum) est rempli automatiquement.": "Free native Linux server. The password (at least 5 characters) is filled in automatically.",
   "Valheim n'est pas installe : cliquez d'abord sur « Installer ».": "Valheim is not installed: click « Install » first.",
-  "Ctrl+C envoye : Valheim sauvegarde le monde puis s'arrete.": "Ctrl+C sent: Valheim saves the world, then stops."
+  "Ctrl+C envoye : Valheim sauvegarde le monde puis s'arrete.": "Ctrl+C sent: Valheim saves the world, then stops.",
+  "EXPERIMENTAL": "EXPERIMENTAL"
 }

@@ -347,7 +347,7 @@ function renderContent() {
     <div class="server-head">
       <span class="dot" id="headDot"></span>
       <div><h2>${esc(p.name)}</h2><div class="sub">${esc(g.name)} &middot; <span class="mono">${esc(p.server_dir)}</span></div></div>
-      ${g.experimental ? '<span class="badge exp">EXPERIMENTAL (' + (g.proton ? 'Proton' : 'Wine') + ')</span>' : ''}
+      ${g.experimental ? (g.windows ? '<span class="badge exp">EXPERIMENTAL (' + (g.proton ? 'Proton' : 'Wine') + ')</span>' : '<span class="badge exp">EXPERIMENTAL</span>') : ''}
       <span class="spacer"></span>
       <span class="badge" id="headState">-</span>
     </div>

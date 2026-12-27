@@ -20,8 +20,8 @@ stay on your computer.
 
 You don't need to install SteamCMD yourself: GDS Jeux offers to download it for you.
 
-Supported games: **Palworld**, **ARK: Survival Ascended**, **Rust**, **Valheim**. **Conan Exiles**
-and **Farming Simulator 25** are still experimental.
+Supported games: **Palworld**, **ARK: Survival Ascended**, **Rust**. **Conan Exiles**, **Farming
+Simulator 25** and **Valheim** are still experimental.
 
 ## 2. Install GDS Jeux
 
@@ -161,9 +161,10 @@ computer (the one from `ipconfig`).
 **Never** open the RCON or API ports to the Internet: GDS Jeux only uses them to talk to your
 server.
 
-### 8.1 Valheim
+### 8.1 Valheim (experimental)
 
-The Valheim server is free: GDS Jeux downloads it with SteamCMD, with no Steam account.
+Valheim is still experimental: it installs, starts, stops and saves, but it hasn't been tried with
+players yet. The Valheim server is free: GDS Jeux downloads it with SteamCMD, with no Steam account.
 
 - **Password**: Valheim requires one of at least 5 characters that isn't part of the server name.
   GDS Jeux makes one when the server is created; you change it in **Configuration**.
@@ -396,7 +397,7 @@ Ubuntu machine, and you open it in your browser from any computer in your home.
 |---|---|
 | Palworld | Native Linux server |
 | Rust | Native Linux server |
-| Valheim | Native Linux server |
+| Valheim | Native Linux server (**experimental**) |
 | ARK Ascended, Conan Exiles, Farming Simulator 25 | **Experimental, untested** (under Proton or Wine) |
 
 **Install**

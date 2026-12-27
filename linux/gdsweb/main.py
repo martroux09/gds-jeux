@@ -236,6 +236,7 @@ def meta():
     for a in ADAPTERS.values():
         games.append({"id": a.id, "name": a.display_name, "fields": a.fields, "features": a.features,
                       "experimental": a.experimental, "needs_steam_login": a.needs_steam_login, "proton": a.uses_proton,
+                      "windows": a.windows_platform,
                       "create_hint": a.create_hint, "console_help": a.console_help, "quick_commands": a.quick_commands})
     return {"version": config.VERSION, "games": games, "servers_root": str(config.SERVERS_ROOT),
             "host": _host_stats(), "linux": config.IS_LINUX}

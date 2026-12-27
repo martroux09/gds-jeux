@@ -115,6 +115,8 @@ class ValheimAdapter(GameAdapter):
     id = "valheim"
     display_name = "Valheim"
     steam_app_id = "896660"
+    # installe, demarre, s'arrete et sauvegarde pour de vrai ; pas encore essaye avec un joueur
+    experimental = True
     create_hint = "Serveur Linux natif et gratuit. Le mot de passe (5 caracteres minimum) est rempli automatiquement."
     features = {"bans": True}
     fields = FIELDS

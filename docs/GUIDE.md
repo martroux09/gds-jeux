@@ -18,8 +18,8 @@ réglages restent sur ton ordinateur.
 
 Tu n'as pas besoin d'installer SteamCMD toi-même : GDS Jeux te propose de le télécharger.
 
-Jeux pris en charge : **Palworld**, **ARK: Survival Ascended**, **Rust**, **Valheim**. **Conan
-Exiles** et **Farming Simulator 25** sont encore à l'essai.
+Jeux pris en charge : **Palworld**, **ARK: Survival Ascended**, **Rust**. **Conan Exiles**,
+**Farming Simulator 25** et **Valheim** sont encore à l'essai.
 
 ## 2. Installer GDS Jeux
 
@@ -162,9 +162,10 @@ ordinateur serveur (celle de `ipconfig`).
 N'ouvre **jamais** les ports RCON ou API sur Internet : ils servent seulement à GDS Jeux pour
 parler à ton serveur.
 
-### 8.1 Valheim
+### 8.1 Valheim (expérimental)
 
-Le serveur Valheim est gratuit : GDS Jeux le télécharge par SteamCMD, sans compte Steam.
+Valheim est encore à l'essai : il s'installe, démarre, s'arrête et sauvegarde, mais il n'a pas
+encore été essayé avec des joueurs. Le serveur Valheim est gratuit : GDS Jeux le télécharge par SteamCMD, sans compte Steam.
 
 - **Mot de passe** : Valheim en exige un d'au moins 5 caractères, qui ne fait pas partie du nom
   du serveur. GDS Jeux en crée un à la création ; tu le changes dans **Configuration**.
@@ -406,7 +407,7 @@ maison.
 |---|---|
 | Palworld | Serveur Linux natif |
 | Rust | Serveur Linux natif |
-| Valheim | Serveur Linux natif |
+| Valheim | Serveur Linux natif (**expérimental**) |
 | ARK Ascended, Conan Exiles, Farming Simulator 25 | **Expérimental, non testé** (sous Proton ou Wine) |
 
 **Installer**

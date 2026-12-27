@@ -14,7 +14,7 @@ n'importe quel ordinateur de ta maison.
 |---|---|
 | Palworld | Serveur Linux natif, piloté par l'API REST officielle |
 | Rust | Serveur Linux natif, RCON WebSocket, Oxide/uMod |
-| Valheim | Serveur Linux natif, arrêt propre par Ctrl+C (pas de console à distance dans ce jeu) |
+| Valheim | **Expérimental** : serveur Linux natif, arrêt propre par Ctrl+C (pas de console à distance dans ce jeu) |
 | ARK Ascended | **Expérimental, non testé** : serveur Windows sous Proton |
 | Conan Exiles | **Expérimental, non testé** : serveur Windows sous Proton |
 | Farming Simulator 25 | **Expérimental, non testé** : sous Wine, demande un compte Steam qui possède le jeu |
