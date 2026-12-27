@@ -95,9 +95,11 @@ Write-Host "Requete Steam (port $([int]$cfg.Port + 1)) : $(& $adapter.TestRespon
 Start-Sleep -Seconds 30
 Write-Host "Requete Steam 30 s plus tard : $(& $adapter.TestResponsive $cfg) (port $([int]$cfg.Port + 1)) / port de jeu $($cfg.Port) : $(Test-GdSUdpA2SInfoResponse -Port ([int]$cfg.Port))"
 Get-NetUDPEndpoint -OwningProcess (@(Get-Process valheim_server -ErrorAction SilentlyContinue).Id) -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "    UDP ecoute : $($_.LocalAddress):$($_.LocalPort)" }
+Start-Sleep -Seconds 5
 $players = try { & $adapter.GetPlayerCount $cfg } catch { "inconnu ($($_.Exception.Message))" }
 Write-Host "Joueurs : $players"
 # Reponse brute de la requete Steam (pour lire le nombre de joueurs)
+Start-Sleep -Seconds 5
 $udp = New-Object System.Net.Sockets.UdpClient
 $udp.Client.ReceiveTimeout = 1500
 try {

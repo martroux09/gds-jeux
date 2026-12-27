@@ -80,8 +80,10 @@ arreter() {
   local id
   id="$(api POST /api/profiles/Valheim1/action '{"action": "stop"}' | python3 -c 'import json,sys; print(json.load(sys.stdin)["job"])')"
   attendre_tache "$id" 5 | tee "$HOME/arret.txt"
-  sleep 5
-  echo "Apres arret : $(etat)"
+  # l'etat du tableau de bord est relu toutes les quelques secondes : on attend au plus 40 s
+  local fin=$(( $(date +%s) + 40 ))
+  while [ "$(etat | cut -d' ' -f1)" = active ] && [ "$(date +%s)" -lt "$fin" ]; do sleep 4; done
+  echo "Apres arret : $(etat) / systemd : $(systemctl --user is-active gds-Valheim1.service || true)"
   [ "$(etat | cut -d' ' -f1)" != active ] || { echo "Le serveur tourne encore"; exit 1; }
   grep -q "arrete proprement" "$HOME/arret.txt" || { echo "Arret pas propre"; exit 1; }
 }
