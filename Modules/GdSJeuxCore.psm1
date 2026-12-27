@@ -9977,7 +9977,11 @@ function Get-GdSGitUpdateCheck {
         $result.Message = "La branche $b n'est reliee a aucune branche sur GitHub : pas de mise a jour automatique."
         return $result
     }
-    $remoteSha = Get-GdSGitRemoteHead -Root $Root -Remote $remote.Output -Branch $b -TimeoutSec $TimeoutSec
+    # Branche suivie sur GitHub (branch.<nom>.merge) : peut porter un autre nom que la branche
+    # locale (ex. locale public-main qui suit main du depot public). A defaut, meme nom.
+    $merge = Invoke-GdSGit -Root $Root -Arguments @('config', '--get', "branch.$b.merge")
+    $rb = if ($merge.Code -eq 0 -and $merge.Output -match '^refs/heads/(.+)$') { $Matches[1] } else { $b }
+    $remoteSha = Get-GdSGitRemoteHead -Root $Root -Remote $remote.Output -Branch $rb -TimeoutSec $TimeoutSec
     if (-not $remoteSha) {
         Write-GdSUpdateLog "Verification Git impossible (branche $b, hors-ligne ou branche absente sur GitHub)."
         $result.State = 'Unreachable'
@@ -9994,6 +9998,7 @@ function Get-GdSGitUpdateCheck {
         Kind      = 'Git'
         Version   = "$b @ $($remoteSha.Substring(0, 7))"
         Branch    = $b
+        RemoteBranch = $rb
         Remote    = $remote.Output
         RemoteSha = $remoteSha
         LocalSha  = $head.Output
@@ -10025,9 +10030,10 @@ function Invoke-GdSGitSelfUpdate {
         return (& $fail "Des fichiers du programme ont ete modifies a la main sur ce PC : rien n'a ete touche, pour ne rien perdre.")
     }
     $before = (Invoke-GdSGit -Root $Root -Arguments @('rev-parse', 'HEAD')).Output
-    $fetch = Invoke-GdSGit -Root $Root -Arguments @('fetch', $Release.Remote, $Release.Branch)
+    $rb = if ($Release.PSObject.Properties['RemoteBranch'] -and $Release.RemoteBranch) { [string]$Release.RemoteBranch } else { [string]$Release.Branch }
+    $fetch = Invoke-GdSGit -Root $Root -Arguments @('fetch', $Release.Remote, $rb)
     if ($fetch.Code -ne 0) { return (& $fail "Telechargement impossible (git fetch, code $($fetch.Code)) : rien n'a ete touche.") }
-    $target = "$($Release.Remote)/$($Release.Branch)"
+    $target = "$($Release.Remote)/$rb"
     $anc = Invoke-GdSGit -Root $Root -Arguments @('merge-base', '--is-ancestor', 'HEAD', $target)
     if ($anc.Code -ne 0) {
         return (& $fail "Ce PC a des changements qui ne sont pas sur GitHub (branche $($Release.Branch)) : rien n'a ete touche, pour ne rien perdre.")

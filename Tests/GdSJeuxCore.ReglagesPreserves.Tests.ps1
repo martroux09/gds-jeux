@@ -188,6 +188,27 @@ Describe 'Mise a jour Git sans perte (remplace git reset --hard origin/main)' {
         @($global:GdSTest_GitCalls | Where-Object { $_ -like 'reset*' }).Count | Should Be 0
     }
 
+    It 'branche locale qui suit une autre branche (public-main -> main) : avance sur celle-ci' {
+        Set-GitAnswers @{ 'symbolic-ref' = [PSCustomObject]@{ Code = 0; Output = 'public-main' } }
+        $rel = [PSCustomObject]@{ Kind = 'Git'; Version = 'public-main @ 1234567'; Branch = 'public-main'; RemoteBranch = 'main'; Remote = 'public'; RemoteSha = ('b' * 40); LocalSha = ('a' * 40) }
+        (Invoke-GdSGitSelfUpdate -Release $rel -Root 'C:\exemple').Success | Should Be $true
+        @($global:GdSTest_GitCalls | Where-Object { $_ -eq 'fetch public main' }).Count | Should Be 1
+        @($global:GdSTest_GitCalls | Where-Object { $_ -eq 'merge --ff-only public/main' }).Count | Should Be 1
+    }
+
+    It 'verification : lit la branche suivie sur GitHub (branch.<nom>.merge)' {
+        Set-GitAnswers @{
+            'symbolic-ref' = [PSCustomObject]@{ Code = 0; Output = 'public-main' }
+            'config --get branch.public-main.remote' = [PSCustomObject]@{ Code = 0; Output = 'public' }
+            'config --get branch.public-main.merge' = [PSCustomObject]@{ Code = 0; Output = 'refs/heads/main' }
+        }
+        Mock -CommandName Get-GdSGitRemoteHead -ModuleName GdSJeuxCore -MockWith { 'b' * 40 } -ParameterFilter { $Branch -eq 'main' -and $Remote -eq 'public' }
+        $c = Get-GdSGitUpdateCheck -Root 'C:\exemple'
+        $c.State | Should Be 'Available'
+        $c.Release.RemoteBranch | Should Be 'main'
+        $c.Release.Branch | Should Be 'public-main'
+    }
+
     It 'echec du telechargement : rien d''autre n''est fait' {
         Set-GitAnswers @{ 'fetch' = [PSCustomObject]@{ Code = 128; Output = 'fatal: test' } }
         (Invoke-GdSGitSelfUpdate -Release $release -Root 'C:\exemple').Success | Should Be $false
