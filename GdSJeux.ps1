@@ -2420,8 +2420,8 @@ function Start-GdSDisconnectAllJob {
     }
     if (-not $NoConfirm) {
         $confirm = $script:GdSMsgBox.Show(
-            "Arreter tous les serveurs geres par GdSJeux et mettre leurs automatismes en pause ?`n`n" +
-            "Les services restent installes mais passent en demarrage manuel. Rouvrir GdSJeux ne redemarre rien automatiquement; seul le bouton Demarrer du profil choisi relance ce serveur.",
+            "Arreter tous les serveurs geres par GDS Jeux et mettre leurs automatismes en pause ?`n`n" +
+            "Les services restent installes mais passent en demarrage manuel. Rouvrir GDS Jeux ne redemarre rien automatiquement; seul le bouton Demarrer du profil choisi relance ce serveur.",
             'Tout deconnecter les serveurs',
             'YesNo',
             'Warning'
@@ -5503,7 +5503,7 @@ function Load-ToolSettings {
             $BtnInstallAsaApiFirstTime.Content = (Get-GdST "Mettre a jour l'API partout")
         } elseif (Test-GdSAsaApiInstalled -Cfg $cfg) {
             $ver = Get-GdSAsaApiInstalledVersion -Cfg $cfg
-            $verText = if ($ver) { $ver } else { 'inconnue - installee avant ce suivi ou jamais mise a jour via GdSJeux' }
+            $verText = if ($ver) { $ver } else { 'inconnue - installee avant ce suivi ou jamais mise a jour via GDS Jeux' }
             $AsaApiStatusText.Text = (Get-GdST "API installee (version $verText). Verifiee/mise a jour automatiquement avec le bouton 'Verifier / installer la mise a jour' ci-dessus, ou sur toutes les cartes d'un coup avec le bouton ci-contre.")
             $BtnInstallAsaApiFirstTime.IsEnabled = $true
             $BtnInstallAsaApiFirstTime.Content = (Get-GdST "Mettre a jour l'API partout")
@@ -5517,7 +5517,7 @@ function Load-ToolSettings {
     if ($isRust) {
         if (Test-GdSOxideInstalled -Cfg $cfg) {
             $ver = Get-GdSOxideInstalledVersion -Cfg $cfg
-            $verText = if ($ver) { $ver } else { 'inconnue - installee avant ce suivi ou jamais mise a jour via GdSJeux' }
+            $verText = if ($ver) { $ver } else { 'inconnue - installee avant ce suivi ou jamais mise a jour via GDS Jeux' }
             $OxideStatusText.Text = (Get-GdST "Oxide installe (version $verText). Verifie/mis a jour automatiquement avec le bouton 'Verifier / installer la mise a jour' ci-dessus, ou directement avec le bouton ci-contre.")
             $BtnInstallOxideFirstTime.IsEnabled = $true
             $BtnInstallOxideFirstTime.Content = (Get-GdST "Verifier / mettre a jour Oxide")
@@ -7490,7 +7490,7 @@ function Show-NewServerDialog {
                     <TextBox Name="NewServerFsMaxPlayersText" Text="8"/>
                 </StackPanel>
             </UniformGrid>
-            <TextBlock Text="Au premier lancement SteamCMD peut demander le mot de passe/Steam Guard dans sa propre fenetre. GdSJeux ne le stocke pas." Foreground="#9db3a4" TextWrapping="Wrap"/>
+            <TextBlock Text="Au premier lancement SteamCMD peut demander le mot de passe/Steam Guard dans sa propre fenetre. GDS Jeux ne le stocke pas." Foreground="#9db3a4" TextWrapping="Wrap"/>
         </StackPanel>
         <DockPanel Grid.Row="7" LastChildFill="False" Margin="0,20,0,0">
             <Button Name="BtnReopenClosedProfile" Content="Reprendre un profil ferme..." Padding="10,6" DockPanel.Dock="Left"
@@ -8073,7 +8073,7 @@ $window.Add_StateChanged({
     if ($window.WindowState -eq 'Minimized') {
         $window.Hide()
         $window.ShowInTaskbar = $false
-        Show-GdSTrayBalloon -Title 'GDS Jeux' -Text 'GdSJeux est minimise. Les serveurs et automatismes continuent.'
+        Show-GdSTrayBalloon -Title 'GDS Jeux' -Text 'GDS Jeux est minimise. Les serveurs et automatismes continuent.'
     }
 })
 $window.Add_Closing({

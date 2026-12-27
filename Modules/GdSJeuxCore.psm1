@@ -932,7 +932,7 @@ $script:GameAdapters = @{
             @{Key='QueryPort'; Label='Port de requete (Steam)'; Type='Int'; Group='Reseau'; Description='Port UDP interroge par le navigateur de serveurs Steam pour afficher l''etat/le nombre de joueurs.'}
             @{Key='RCONEnabled'; Label='RCON active'; Type='Bool'; Group='Reseau'; Description='Active l''acces RCON (console d''administration a distance) sur ce serveur.'}
             @{Key='RCONPort'; Label='Port RCON'; Type='Int'; Group='Reseau'; Description='Port TCP utilise par RCON. Ne jamais l''exposer sur Internet - LAN/VPN/admin seulement.'}
-            @{Key='RESTAPIEnabled'; Label='API REST activee'; Type='Bool'; Group='Reseau'; Description='Active l''API REST du serveur - c''est le canal que GdSJeux utilise pour le statut, les joueurs, les annonces, les backups, etc.'}
+            @{Key='RESTAPIEnabled'; Label='API REST activee'; Type='Bool'; Group='Reseau'; Description='Active l''API REST du serveur - c''est le canal que GDS Jeux utilise pour le statut, les joueurs, les annonces, les backups, etc.'}
             @{Key='RESTAPIPort'; Label='Port API REST'; Type='Int'; Group='Reseau'; Description='Port TCP de l''API REST.'}
 
             @{Key='ServerPlayerMaxNum'; Label='Joueurs max (serveur)'; Type='Int'; Group='Joueurs'; Description='Nombre maximum de joueurs pouvant etre connectes en meme temps sur le serveur.'}
@@ -1970,7 +1970,7 @@ $script:GameAdapters = @{
             try {
                 $port = Get-GdSRustRconPort -Cfg $cfg
                 $pass = Get-GdSRustRconPassword -Cfg $cfg
-                $reason = if ($message) { $message } else { 'Exclu par GdSJeux' }
+                $reason = if ($message) { $message } else { 'Exclu par GDS Jeux' }
                 Invoke-GdSRustRcon -ServerHost '127.0.0.1' -Port $port -Password $pass -Command "kick $userId `"$reason`"" | Out-Null
                 return $true
             } catch { return $false }
@@ -1983,7 +1983,7 @@ $script:GameAdapters = @{
             try {
                 $port = Get-GdSRustRconPort -Cfg $cfg
                 $pass = Get-GdSRustRconPassword -Cfg $cfg
-                $reason = if ($message) { $message } else { 'Banni par GdSJeux' }
+                $reason = if ($message) { $message } else { 'Banni par GDS Jeux' }
                 Invoke-GdSRustRcon -ServerHost '127.0.0.1' -Port $port -Password $pass -Command "banid $userId `"banni`" `"$reason`"" | Out-Null
                 return $true
             } catch { return $false }
@@ -7257,7 +7257,7 @@ function Get-GdSArkConfigSettingCatalog {
             DescFr        = (Get-GdST $d.DescFr)
             ValueType     = if ($existing) { [string]$existing.ValueType } else { '' }
             Compatibility = if ($existing) { [string]$existing.Compatibility } else { 'Confirmed' }
-            Source        = if ($existing) { [string]$existing.Source } else { 'Catalogue GdSJeux' }
+            Source        = if ($existing) { [string]$existing.Source } else { 'Catalogue GDS Jeux' }
         }
     }
 
