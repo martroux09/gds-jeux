@@ -37,3 +37,11 @@ jobs:
         with:
           name: captures-apparence
           path: ${{ runner.temp }}/captures-apparence
+
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - name: Captures du panneau Linux
+        run: ./tools/linux-captures-apparence.sh
