@@ -71,7 +71,7 @@ foreach ($c in $cases) {
         }
     }
     # Quelques valeurs de demonstration pour que les combos d'Apparence ne soient pas vides.
-    foreach ($pair in @(@('CmbUiTheme', $(if ($c.Theme -eq 'clair') { 1 } else { 0 })), @('CmbUiBackgroundFit', [array]::IndexOf($script:GdSBackgroundFits, $c.Fit)), @('CmbUiLanguage', $(if ($c.Lang -eq 'en') { 1 } else { 0 })))) {
+    foreach ($pair in @(@('CmbUiTheme', $(if ($c.Theme -eq 'clair') { 1 } else { 0 })), @('CmbUiBackgroundFit', [array]::IndexOf(@('coin', 'coin-grand', 'remplir', 'ajuster', 'centre'), $c.Fit)), @('CmbUiLanguage', $(if ($c.Lang -eq 'en') { 1 } else { 0 })))) {
         $cb = $window.FindName($pair[0]); if ($cb) { $cb.SelectedIndex = [int]$pair[1] }
     }
     $acc = $window.FindName('CmbUiAccent')
