@@ -422,7 +422,8 @@ function renderContent() {
   }
   const p = S.detail.profile;
   const g = gameOf(p.game);
-  banner.style.backgroundImage = `url(/static/assets/banner_${p.game === 'fs25' ? 'farmingsimulator25' : p.game}.png)`;
+  // barre du haut : la banniere GDS Jeux (a droite) remplace l'image du jeu, comme sur Windows
+  banner.style.backgroundImage = '';
   $('#bannerSub').textContent = g.name;
   const tabs = subtabsFor(g);
   c.innerHTML = `

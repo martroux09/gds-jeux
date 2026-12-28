@@ -5,7 +5,7 @@ name: Captures apparence
 on:
   workflow_dispatch:
   push:
-    branches: [apparence, banniere]
+    branches: [apparence, banniere, banniere-linux]
 
 jobs:
   captures:

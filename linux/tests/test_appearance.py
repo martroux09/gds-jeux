@@ -53,3 +53,9 @@ def test_enregistre_et_relit(client):
 def test_refuse_une_valeur_inconnue(client, bad):
     assert client.put("/api/settings", json={"appearance": bad}, headers=H).status_code == 400
     store.save_settings({})
+
+
+def test_banniere_gds_jeux_dans_la_barre_du_haut(client):
+    assert client.get("/static/assets/gdsjeux-banniere.jpg").status_code == 200
+    page = (appearance.config.APP_DIR / "static" / "index.html").read_text(encoding="utf-8")
+    assert 'class="gds-banner"' in page and "gdsjeux-banniere.jpg" in page
