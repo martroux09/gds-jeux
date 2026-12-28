@@ -12245,14 +12245,15 @@ function Update-GdSWindowTheme {
     # 1) Styles de la fenetre : relus du XAML d'origine avec la nouvelle palette.
     $res = $OriginalXaml.DocumentElement.ChildNodes | Where-Object { $_.LocalName -like '*.Resources' } | Select-Object -First 1
     if ($res) {
-        $doc = New-Object System.Xml.XmlDocument
-        $ns = 'http://schemas.microsoft.com/winfx/2006/xaml/presentation'
-        $root = $doc.CreateElement('ResourceDictionary', $ns)
-        [void]$doc.AppendChild($root)
+        # Texte avec les xmlns declares : le lecteur XAML en a besoin pour TargetType="TextBlock".
+        $sb = New-Object System.Text.StringBuilder
+        [void]$sb.Append('<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">')
         foreach ($n in @($res.ChildNodes)) {
             if ($n.NodeType -ne [System.Xml.XmlNodeType]::Element -or $n.LocalName -ne 'Style') { continue }
-            [void]$root.AppendChild($doc.ImportNode($n, $true))
+            [void]$sb.Append($n.OuterXml)
         }
+        [void]$sb.Append('</ResourceDictionary>')
+        [xml]$doc = $sb.ToString()
         Invoke-GdSThemeXaml -Xaml $doc -Palette $To
         $dict = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $doc))
         foreach ($key in @($dict.Keys)) {
