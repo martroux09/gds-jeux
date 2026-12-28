@@ -673,7 +673,7 @@ try { $script:GdSUiLanguage = Initialize-GdSLanguage -Root $PSScriptRoot } catch
                     <Button Name="BtnHelpGuide" Content="Guide" Padding="12,3" Margin="24,0,0,0" VerticalAlignment="Center" ToolTip="Ouvrir le guide de GDS Jeux en francais"/>
                     <Button Name="BtnHelpContact" Content="Nous joindre" Padding="12,3" Margin="8,0,0,0" VerticalAlignment="Center" ToolTip="Ouvrir le serveur Discord de GDS Jeux pour poser une question"/>
                 </StackPanel>
-                <Image Name="HeaderBannerImage" DockPanel.Dock="Right" Stretch="Uniform" Height="52"
+                <Image Name="HeaderBannerImage" DockPanel.Dock="Right" Stretch="Uniform" Height="58"
                        HorizontalAlignment="Right" VerticalAlignment="Center"/>
             </DockPanel>
         </Border>
@@ -1854,7 +1854,10 @@ function Update-GameThemeAssets {
        header_bg.png si le jeu actif n'a pas (encore) d'illustration dediee. #>
     $game = try { Get-GdSActiveGameName } catch { $null }
 
-    $bannerBitmap = Get-GdSThemeBitmap -AssetName $(if ($game) { $script:GameBannerAssetMap[$game] })
+    # Bandeau du haut (a droite de « Nous joindre ») : la banniere GDS Jeux de Martin (2026-12-28),
+    # la meme pour tous les jeux. Sans ce fichier, retour a l'image du jeu comme avant.
+    $bannerAsset = if (Test-Path -LiteralPath (Join-Path $PSScriptRoot 'assets\gdsjeux-banniere.jpg')) { 'gdsjeux-banniere.jpg' } elseif ($game) { $script:GameBannerAssetMap[$game] } else { $null }
+    $bannerBitmap = Get-GdSThemeBitmap -AssetName $bannerAsset
     $headerBannerImage = $window.FindName('HeaderBannerImage')
     if ($headerBannerImage -and $bannerBitmap) { $headerBannerImage.Source = $bannerBitmap }
 

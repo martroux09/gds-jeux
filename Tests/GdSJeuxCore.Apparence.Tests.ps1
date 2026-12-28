@@ -207,6 +207,11 @@ Describe 'Apparence de la fenetre' {
         $w.Close()
     }
 
+    It 'la banniere GDS Jeux du bandeau du haut est livree avec le programme' {
+        Test-Path -LiteralPath (Join-Path $repoRoot 'assets\gdsjeux-banniere.jpg') | Should Be $true
+        Test-GdSUpdateProtectedPath -RelativePath 'assets\gdsjeux-banniere.jpg' | Should Be $false
+    }
+
     It 'ui-settings.json reste protege des mises a jour et dans l''export des reglages' {
         Test-GdSUpdateProtectedPath -RelativePath 'ui-settings.json' | Should Be $true
     }

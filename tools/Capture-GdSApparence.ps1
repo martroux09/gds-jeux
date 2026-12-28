@@ -55,7 +55,8 @@ foreach ($c in $cases) {
     $layout = Get-GdSBackgroundLayout -Fit $c.Fit
     $brush.ImageSource = $bmp; $brush.Stretch = $layout.Stretch; $brush.AlignmentX = $layout.AlignmentX; $brush.AlignmentY = $layout.AlignmentY
     $banner = $window.FindName('HeaderBannerImage')
-    $bannerFile = Join-Path $root ('assets\banner_' + ($c.Bg -replace '^bg_', ''))
+    $bannerFile = Join-Path $root 'assets\gdsjeux-banniere.jpg'
+    if (-not (Test-Path -LiteralPath $bannerFile)) { $bannerFile = Join-Path $root ('assets\banner_' + ($c.Bg -replace '^bg_', '')) }
     if ($banner -and (Test-Path -LiteralPath $bannerFile)) {
         $bb = New-Object System.Windows.Media.Imaging.BitmapImage
         $bb.BeginInit(); $bb.UriSource = New-Object System.Uri($bannerFile, [System.UriKind]::Absolute); $bb.CacheOption = 'OnLoad'; $bb.EndInit()
