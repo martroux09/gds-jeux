@@ -1496,8 +1496,8 @@ try { $script:GdSUiLanguage = Initialize-GdSLanguage -Root $PSScriptRoot } catch
                                     </ComboBox>
                                 </StackPanel>
                                 <TextBlock Name="UiLanguageStatusText" Foreground="#9db3a4" TextWrapping="Wrap" Margin="0,4,0,0"/>
-                                <!-- Apparence (2026-12-27) : couleurs (au prochain demarrage, comme la langue) et
-                                     image de fond (tout de suite). Garde dans ui-settings.json. -->
+                                <!-- Apparence (2026-12-27) : couleurs et image de fond, appliquees tout de suite.
+                                     Garde dans ui-settings.json. -->
                                 <TextBlock Text="Apparence" FontWeight="Bold" Margin="0,12,0,6"/>
                                 <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
                                     <TextBlock Text="Theme :" Width="130" VerticalAlignment="Center"/>
@@ -1773,6 +1773,9 @@ try { $script:GdSUiLanguage = Initialize-GdSLanguage -Root $PSScriptRoot } catch
 '@
 
 Invoke-GdSLocalizeXaml -Xaml $xaml
+# Copie du XAML avant le theme : sert a repeindre la fenetre ouverte quand on change de couleur
+# (Parametres > Apparence), sans redemarrer.
+$script:GdSMainXamlOriginal = $xaml.Clone()
 Invoke-GdSThemeXaml -Xaml $xaml
 $reader = New-Object System.Xml.XmlNodeReader $xaml
 $window = [Windows.Markup.XamlReader]::Load($reader)
@@ -8050,8 +8053,8 @@ $CmbUiLanguage.Add_SelectionChanged({
     }
 })
 
-# Apparence : couleurs enregistrees dans ui-settings.json et appliquees au prochain demarrage
-# (comme la langue) ; image de fond, ajustement et visibilite appliques tout de suite.
+# Apparence : couleurs, image de fond, ajustement et visibilite, enregistres dans ui-settings.json
+# et appliques tout de suite a la fenetre ouverte.
 $CmbUiTheme                = Get-Ctrl 'CmbUiTheme'
 $CmbUiAccent               = Get-Ctrl 'CmbUiAccent'
 $UiAccentSwatch            = Get-Ctrl 'UiAccentSwatch'
@@ -8063,15 +8066,24 @@ $SldUiBackgroundOpacity    = Get-Ctrl 'SldUiBackgroundOpacity'
 $UiBackgroundOpacityText   = Get-Ctrl 'UiBackgroundOpacityText'
 $BtnUiAppearanceReset      = Get-Ctrl 'BtnUiAppearanceReset'
 $script:GdSAppearanceLoading = $false
-$script:GdSAppearanceAtStart = Get-GdSAppearanceSettings -Root $PSScriptRoot
-
 function Update-GdSThemeRestartNotice {
-    <# Dit s'il faut redemarrer pour voir les couleurs choisies. #>
+    <# Applique tout de suite le theme et la couleur choisis a la fenetre ouverte (2026-12-28 :
+       plus besoin de redemarrer). Les fenetres qui s'ouvrent ensuite prennent aussi la palette. #>
     $now = Get-GdSAppearanceSettings -Root $PSScriptRoot
-    $UiThemeStatusText.Text = if ($now.Theme -ne $script:GdSAppearanceAtStart.Theme -or $now.Accent -ne $script:GdSAppearanceAtStart.Accent) {
-        Get-GdST 'Redemarre GDS Jeux pour voir les nouvelles couleurs.'
-    } else { '' }
-    try { $UiAccentSwatch.Background = (New-Object System.Windows.Media.BrushConverter).ConvertFromString($now.Accent) } catch {}
+    $current = Get-GdSActiveThemePalette
+    $target = Get-GdSThemePalette -Theme $now.Theme -Accent $now.Accent
+    if ($null -eq $current -or $current.Theme -ne $target.Theme -or $current.Accent -ne $target.Accent) {
+        try {
+            [void](Update-GdSWindowTheme -Window $window -OriginalXaml $script:GdSMainXamlOriginal -From $current -To $target)
+            $UiThemeStatusText.Text = ''
+            # Les parties dessinees par le code reprennent la nouvelle palette tout de suite.
+            try { Update-ServerTabsStatus } catch {}
+        } catch {
+            $UiThemeStatusText.Text = (Get-GdST 'Redemarre GDS Jeux pour voir les nouvelles couleurs.')
+            Set-GlobalStatus ("Couleurs : " + $_.Exception.Message) $true
+        }
+    }
+    try { $UiAccentSwatch.Background = (New-Object System.Windows.Media.BrushConverter).ConvertFromString($target.Shades.Main) } catch {}
 }
 
 function Initialize-GdSAppearanceControls {

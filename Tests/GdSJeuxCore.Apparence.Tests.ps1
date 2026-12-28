@@ -168,6 +168,45 @@ Describe 'Apparence de la fenetre' {
         (Get-GdSBackgroundLayout -Fit 'inconnu').AlignmentX | Should Be 'Right'
     }
 
+    It 'couleur affichee -> meme couleur avec une autre palette, aller et retour' {
+        $orig = Get-GdSThemePalette -Theme 'sombre' -Accent '#7ed957'
+        $blue = Get-GdSThemePalette -Theme 'clair' -Accent '#4fa3f7'
+        $r0 = Get-GdSThemeReverseMap -Palette $orig
+        $toBlue = Convert-GdSThemeShownColor -Color '#10140f' -ReverseMap $r0 -To $blue
+        $toBlue | Should Be (Get-GdSThemeColor '#10140f' -Palette $blue)
+        $r1 = Get-GdSThemeReverseMap -Palette $blue
+        Convert-GdSThemeShownColor -Color $toBlue -ReverseMap $r1 -To $orig | Should Be '#10140f'
+        Convert-GdSThemeShownColor -Color '#ffffff' -Role Foreground -ReverseMap $r0 -To $blue | Should Be (ConvertTo-GdSHexColor (Get-GdSThemeColor 'White' -Role Foreground -Palette $blue))
+        Convert-GdSThemeShownColor -Color '#123456' -ReverseMap $r0 -To $blue | Should Be $null
+    }
+
+    It 'repeint la fenetre ouverte sans la recharger, puis revient a l''origine' {
+        Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, System.Xaml
+        $script = [System.IO.File]::ReadAllText((Join-Path $repoRoot 'GdSJeux.ps1'), [System.Text.Encoding]::UTF8)
+        $m = [regex]::Match($script, "(?s)\[xml\]\`$xaml = @'\r?\n(.*?)\r?\n'@")
+        [xml]$original = $m.Groups[1].Value
+        $orig = Get-GdSThemePalette -Theme 'sombre' -Accent '#7ed957'
+        $blue = Get-GdSThemePalette -Theme 'clair' -Accent '#4fa3f7'
+        $w = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $original.Clone()))
+        $hex = { param($b) ('#{0:x2}{1:x2}{2:x2}' -f $b.Color.R, $b.Color.G, $b.Color.B) }
+        $oldPrimary = $w.Resources['PrimaryButtonStyle']
+        $n = Update-GdSWindowTheme -Window $w -OriginalXaml $original -From $orig -To $blue
+        $n -gt 20 | Should Be $true
+        (& $hex $w.Background) | Should Be (Get-GdSThemeColor '#10140f' -Palette $blue)
+        $w.Resources['PrimaryButtonStyle'] | Should Not Be $oldPrimary
+        $tb = $w.Resources[[System.Windows.Controls.TextBlock]]
+        (& $hex ($tb.Setters | Where-Object { $_.Property.Name -eq 'Foreground' }).Value) | Should Be (Get-GdSThemeColor '#eef2ee' -Role Foreground -Palette $blue)
+        $del = $w.FindName('BtnDeleteProfile')
+        (& $hex $del.Foreground) | Should Be '#ffffff'
+        $start = $w.FindName('BtnBulkStart')
+        [object]::ReferenceEquals($start.Style, $w.Resources['SegmentButtonStyleFirst']) | Should Be $true
+        (Get-GdSActiveThemePalette).Accent | Should Be '#4fa3f7'
+        [void](Update-GdSWindowTheme -Window $w -OriginalXaml $original -From $blue -To $orig)
+        (& $hex $w.Background) | Should Be '#10140f'
+        (Get-GdSActiveThemePalette).Identity | Should Be $true
+        $w.Close()
+    }
+
     It 'ui-settings.json reste protege des mises a jour et dans l''export des reglages' {
         Test-GdSUpdateProtectedPath -RelativePath 'ui-settings.json' | Should Be $true
     }

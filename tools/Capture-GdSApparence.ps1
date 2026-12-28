@@ -29,14 +29,19 @@ $cases = @(
     @{ Name = 'sombre-violet';    Theme = 'sombre'; Accent = '#a98bf5'; Bg = 'bg_palworld.png'; Fit = 'remplir';    Opacity = 12; Lang = 'fr' }
     @{ Name = 'clair-vert';       Theme = 'clair';  Accent = '#7ed957'; Bg = 'bg_rust.png';     Fit = 'coin';       Opacity = 16; Lang = 'fr' }
     @{ Name = 'clair-orange-en';  Theme = 'clair';  Accent = '#f5a142'; Bg = 'bg_conan.png';    Fit = 'ajuster';    Opacity = 20; Lang = 'en' }
+    # Ouverte avec les couleurs d'origine puis repeinte sans redemarrer (Update-GdSWindowTheme).
+    @{ Name = 'direct-clair-bleu'; Theme = 'clair'; Accent = '#4fa3f7'; Bg = 'bg_ark.png';      Fit = 'coin';       Opacity = 16; Lang = 'fr'; Live = $true }
+    @{ Name = 'direct-sombre-rose'; Theme = 'sombre'; Accent = '#f27ab8'; Bg = 'bg_ark.png';    Fit = 'coin';       Opacity = 16; Lang = 'fr'; Live = $true }
 )
 
 foreach ($c in $cases) {
     Initialize-GdSLanguage -Root $root -Language $c.Lang | Out-Null
     $palette = Get-GdSThemePalette -Theme $c.Theme -Accent $c.Accent
+    $startPalette = if ($c.Live) { Get-GdSThemePalette -Theme 'sombre' -Accent '#7ed957' } else { $palette }
     [xml]$x = $m.Groups[1].Value
     Invoke-GdSLocalizeXaml -Xaml $x
-    Invoke-GdSThemeXaml -Xaml $x -Palette $palette
+    $originalXaml = $x.Clone()
+    Invoke-GdSThemeXaml -Xaml $x -Palette $startPalette
     $window = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $x))
     $window.WindowState = 'Normal'
     $window.WindowStartupLocation = 'Manual'
@@ -84,6 +89,12 @@ foreach ($c in $cases) {
 
     $window.Show()
     $tabs = $window.FindName('MainTabs')
+    if ($c.Live) {
+        # Les onglets sont parcourus une fois avant (comme quelqu'un qui a deja clique dedans).
+        for ($i = 0; $i -lt $tabs.Items.Count; $i++) { $tabs.SelectedIndex = $i; $window.UpdateLayout() }
+        $n = Update-GdSWindowTheme -Window $window -OriginalXaml $originalXaml -From $startPalette -To $palette
+        Write-Host "Repeint sans redemarrer : $n couleurs"
+    }
     $targets = @(@{ Index = 0; Suffix = 'tableau-de-bord' })
     for ($i = 0; $i -lt $tabs.Items.Count; $i++) {
         $h = [string]$tabs.Items[$i].Header

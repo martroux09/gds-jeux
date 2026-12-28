@@ -12115,6 +12115,11 @@ function Initialize-GdSTheme {
     $script:GdSThemePalette
 }
 
+function Get-GdSActiveThemePalette {
+    <# Palette chargee en ce moment (celle de la fenetre ouverte). #>
+    $script:GdSThemePalette
+}
+
 function Get-GdSThemeColor {
     <# Couleur d'origine -> couleur du theme charge. Role 'Foreground' pour un texte, sinon fond
        ou bordure. Une couleur inconnue (rouge, orange d'etat) reste telle quelle en theme sombre ;
@@ -12174,6 +12179,159 @@ function Invoke-GdSThemeXaml {
             if ($new -and $new -ne $v) { $attr.Value = $new }
         }
     }
+}
+
+# ---------------------------------------------------------------- couleurs changees sans redemarrer
+# (2026-12-28, demande de Martin) Le theme est d'abord applique au XAML avant son chargement
+# (Invoke-GdSThemeXaml). Pour changer de couleur fenetre ouverte : les styles de la fenetre sont
+# relus depuis le XAML d'origine avec la nouvelle palette et remplaces, puis chaque couleur posee
+# directement sur un element (dans le XAML ou par le code) est retrouvee et repeinte.
+$script:GdSThemeStatusColors = @('#f0ad4e', '#d9534f', '#f0c419', '#e0a930', '#8f2a24', '#7a2f2f', '#3a3320', '#3a2a1c', '#cd5c5c', '#90ee90')
+
+function Get-GdSThemeReverseMap {
+    <# Couleur affichee avec une palette -> couleur d'origine, pour chaque role. Sert a retrouver
+       d'ou vient une couleur deja peinte pour la repeindre avec une autre palette. #>
+    param($Palette = $script:GdSThemePalette)
+    $maps = @{ Background = @{}; Foreground = @{} }
+    $origins = @($script:GdSThemeNeutralColors) + @($script:GdSThemeAccentColors) + @($script:GdSThemeStatusColors) + @('White')
+    foreach ($role in @('Background', 'Foreground')) {
+        foreach ($o in $origins) {
+            $shown = ConvertTo-GdSHexColor (Get-GdSThemeColor -Color $o -Role $role -Palette $Palette)
+            if ($o -eq 'White' -and ($null -eq $Palette -or $Palette.Identity)) { $shown = '#ffffff' }
+            if ($shown -and -not $maps[$role].ContainsKey($shown)) { $maps[$role][$shown] = $o }
+        }
+    }
+    $maps
+}
+
+function Convert-GdSThemeShownColor {
+    <# Couleur affichee avec la palette From -> la meme couleur avec la palette To. $null si la
+       couleur ne vient pas du theme (couleur d'un jeu, d'une image...). #>
+    param(
+        [Parameter(Mandatory)][string]$Color,
+        [ValidateSet('Background', 'Foreground')][string]$Role = 'Background',
+        [Parameter(Mandatory)]$ReverseMap,
+        $To
+    )
+    $hex = ConvertTo-GdSHexColor $Color
+    if (-not $hex) { return $null }
+    $origin = $ReverseMap[$Role][$hex]
+    if (-not $origin) { return $null }
+    ConvertTo-GdSHexColor (Get-GdSThemeColor -Color $origin -Role $Role -Palette $To)
+}
+
+function ConvertTo-GdSWpfHex {
+    <# Couleur WPF (#AARRGGBB) -> '#rrggbb', ou $null si elle est transparente en partie. #>
+    param($Color)
+    if ($null -eq $Color -or $Color.A -ne 255) { return $null }
+    ('#{0:x2}{1:x2}{2:x2}' -f $Color.R, $Color.G, $Color.B)
+}
+
+function Update-GdSWindowTheme {
+    <# Repeint une fenetre WPF deja ouverte avec une nouvelle palette, sans la recharger.
+       $OriginalXaml = le XAML de la fenetre AVANT Invoke-GdSThemeXaml (copie gardee au demarrage).
+       Renvoie le nombre de couleurs repeintes. La palette chargee du module devient $To, pour les
+       couleurs que le code pose ensuite (onglets serveur, etats...). #>
+    param(
+        [Parameter(Mandatory)]$Window,
+        [Parameter(Mandatory)][xml]$OriginalXaml,
+        [Parameter(Mandatory)]$From,
+        [Parameter(Mandatory)]$To
+    )
+    $reverse = Get-GdSThemeReverseMap -Palette $From
+    $bc = New-Object System.Windows.Media.BrushConverter
+    $styleMap = @{}
+
+    # 1) Styles de la fenetre : relus du XAML d'origine avec la nouvelle palette.
+    $res = $OriginalXaml.DocumentElement.ChildNodes | Where-Object { $_.LocalName -like '*.Resources' } | Select-Object -First 1
+    if ($res) {
+        $doc = New-Object System.Xml.XmlDocument
+        $ns = 'http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+        $root = $doc.CreateElement('ResourceDictionary', $ns)
+        [void]$doc.AppendChild($root)
+        foreach ($n in @($res.ChildNodes)) {
+            if ($n.NodeType -ne [System.Xml.XmlNodeType]::Element -or $n.LocalName -ne 'Style') { continue }
+            [void]$root.AppendChild($doc.ImportNode($n, $true))
+        }
+        Invoke-GdSThemeXaml -Xaml $doc -Palette $To
+        $dict = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $doc))
+        foreach ($key in @($dict.Keys)) {
+            $old = $Window.Resources[$key]
+            if ($old) { $styleMap[$old] = $dict[$key] }
+            $Window.Resources[$key] = $dict[$key]
+        }
+    }
+
+    # 2) Couleurs posees sur les elements, et styles simples des ressources locales (ex. cellules).
+    $repaint = {
+        param($brushValue, [string]$role)
+        if ($brushValue -isnot [System.Windows.Media.SolidColorBrush]) { return $null }
+        $hex = ConvertTo-GdSWpfHex $brushValue.Color
+        if (-not $hex) { return $null }
+        $new = Convert-GdSThemeShownColor -Color $hex -Role $role -ReverseMap $reverse -To $To
+        if (-not $new -or $new -eq $hex) { return $null }
+        $b = $bc.ConvertFromString($new)
+        $b.Opacity = $brushValue.Opacity
+        return $b
+    }
+    $count = 0
+    $seen = New-Object 'System.Collections.Generic.HashSet[object]'
+    $stack = New-Object System.Collections.Generic.Stack[object]
+    $stack.Push($Window)
+    while ($stack.Count -gt 0) {
+        $node = $stack.Pop()
+        if ($node -isnot [System.Windows.DependencyObject] -or -not $seen.Add($node)) { continue }
+
+        if ($node -is [System.Windows.FrameworkElement] -and $node -ne $Window -and $node.Resources.Count -gt 0) {
+            foreach ($key in @($node.Resources.Keys)) {
+                $st = $node.Resources[$key]
+                if ($st -isnot [System.Windows.Style] -or $st.Triggers.Count -gt 0) { continue }
+                $copy = New-Object System.Windows.Style ($st.TargetType, $st.BasedOn)
+                foreach ($s in $st.Setters) {
+                    $v = $s.Value
+                    if ($s -is [System.Windows.Setter] -and $v -is [System.Windows.Media.SolidColorBrush]) {
+                        $role = if ($s.Property.Name -match 'Foreground|CaretBrush') { 'Foreground' } else { 'Background' }
+                        $nb = & $repaint $v $role
+                        if ($nb) { $v = $nb }
+                    }
+                    if ($s -is [System.Windows.Setter]) { $copy.Setters.Add((New-Object System.Windows.Setter ($s.Property, $v))) } else { $copy.Setters.Add($s) }
+                }
+                $styleMap[$st] = $copy
+                $node.Resources[$key] = $copy
+            }
+        }
+        if ($node -is [System.Windows.FrameworkElement] -and $node.Style -and $styleMap.ContainsKey($node.Style)) {
+            $node.Style = $styleMap[$node.Style]
+        }
+
+        $locals = New-Object System.Collections.Generic.List[object]
+        $e = $node.GetLocalValueEnumerator()
+        while ($e.MoveNext()) { $locals.Add($e.Current) }
+        $ownBgOrigin = $null
+        foreach ($entry in $locals) {
+            if ($entry.Property.Name -eq 'Background' -and $entry.Value -is [System.Windows.Media.SolidColorBrush]) {
+                $h = ConvertTo-GdSWpfHex $entry.Value.Color
+                if ($h) { $ownBgOrigin = $reverse['Background'][$h] }
+            }
+        }
+        foreach ($entry in $locals) {
+            $name = $entry.Property.Name
+            if ($name -notmatch '(Background|Foreground|BorderBrush|Fill|Stroke|CaretBrush)$') { continue }
+            $role = if ($name -match 'Foreground|CaretBrush') { 'Foreground' } else { 'Background' }
+            # Texte blanc pose sur un bouton d'etat (rouge) : reste blanc.
+            if ($role -eq 'Foreground' -and $ownBgOrigin -and (Test-GdSThemeStatusColor $ownBgOrigin)) { continue }
+            $nb = & $repaint $entry.Value $role
+            if ($nb) { $node.SetValue($entry.Property, $nb); $count++ }
+        }
+
+        foreach ($child in [System.Windows.LogicalTreeHelper]::GetChildren($node)) { if ($child -is [System.Windows.DependencyObject]) { $stack.Push($child) } }
+        if ($node -is [System.Windows.Media.Visual]) {
+            $nChildren = [System.Windows.Media.VisualTreeHelper]::GetChildrenCount($node)
+            for ($i = 0; $i -lt $nChildren; $i++) { $stack.Push([System.Windows.Media.VisualTreeHelper]::GetChild($node, $i)) }
+        }
+    }
+    $script:GdSThemePalette = $To
+    $count
 }
 
 # Taches planifiees et Jobs importent le module sans passer par GdSJeux.ps1 : la langue choisie
