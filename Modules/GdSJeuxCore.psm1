@@ -11889,8 +11889,455 @@ function Invoke-GdSLocalizeXaml {
     }
 }
 
+# ---------------------------------------------------------------- couleurs et image de fond
+# Parametres > Apparence (2026-12-27, demande de Martin) : theme sombre ou clair, couleur d'accent
+# au choix, image de fond choisie parmi celles de GDS Jeux, son ajustement et sa transparence.
+# Tout est garde dans ui-settings.json (propre a cet ordinateur, protege des mises a jour).
+# Sans reglage, tout reste exactement comme avant : theme sombre, accent vert #7ed957.
+# Les couleurs d'origine de la fenetre (ecrites en dur dans le XAML et le code) sont traduites a
+# l'affichage vers le theme choisi : les fonds, bordures et textes prennent la teinte de l'accent,
+# le vert d'accent devient la couleur choisie. Les couleurs d'etat (rouge, orange) restent.
+$script:GdSDefaultAccent = '#7ed957'
+$script:GdSThemeNames = @('sombre', 'clair')
+$script:GdSBackgroundFits = @('coin', 'coin-grand', 'remplir', 'ajuster', 'centre')
+$script:GdSThemePalette = $null
+
+# Couleurs neutres d'origine (fonds, bordures, textes) : elles suivent la teinte de l'accent.
+$script:GdSThemeNeutralColors = @(
+    '#0d1117', '#0f140d', '#10140f', '#12180f', '#16211a', '#1a1f18', '#1a221c', '#1a2418',
+    '#1b2118', '#1c2420', '#1c2620', '#222b25', '#243128', '#33413a', '#3d4a3f', '#4a5a4d',
+    '#5a6b5c', '#9db3a4', '#c9d1d9', '#eef2ee', '#f4fff2'
+)
+# Couleurs d'accent d'origine : le vert principal, son survol et le vert fonce des selections.
+$script:GdSThemeAccentColors = @('#7ed957', '#5cb33a', '#2f6f42')
+# Couleurs nommees utilisees par la fenetre, vues comme leur equivalent.
+$script:GdSThemeNamedColors = @{ 'white' = '#eef2ee'; 'lightgreen' = '#90ee90'; 'indianred' = '#cd5c5c' }
+
+function Get-GdSAccentPresets {
+    <# Couleurs d'accent proposees dans Parametres > Apparence. Name = francais (traduit par
+       lang\en.json comme le reste de la fenetre). #>
+    @(
+        [PSCustomObject]@{ Key = 'vert';   Name = "Vert (d'origine)"; Hex = '#7ed957' }
+        [PSCustomObject]@{ Key = 'bleu';   Name = 'Bleu';    Hex = '#4fa3f7' }
+        [PSCustomObject]@{ Key = 'cyan';   Name = 'Turquoise'; Hex = '#3fc8c0' }
+        [PSCustomObject]@{ Key = 'violet'; Name = 'Violet';  Hex = '#a98bf5' }
+        [PSCustomObject]@{ Key = 'rose';   Name = 'Rose';    Hex = '#f27ab8' }
+        [PSCustomObject]@{ Key = 'rouge';  Name = 'Rouge';   Hex = '#ef6b5b' }
+        [PSCustomObject]@{ Key = 'orange'; Name = 'Orange';  Hex = '#f5a142' }
+        [PSCustomObject]@{ Key = 'jaune';  Name = 'Jaune';   Hex = '#e8cf4a' }
+        [PSCustomObject]@{ Key = 'gris';   Name = 'Gris';    Hex = '#b4bcc4' }
+    )
+}
+
+function ConvertTo-GdSHexColor {
+    <# '#RRGGBB' en minuscules, ou $null si le texte n'est pas une couleur. Accepte 'RRGGBB',
+       '#RGB' et les quelques noms de couleur utilises par la fenetre. #>
+    param([AllowEmptyString()][AllowNull()][string]$Color)
+    if ([string]::IsNullOrWhiteSpace($Color)) { return $null }
+    $c = $Color.Trim().ToLowerInvariant()
+    if ($script:GdSThemeNamedColors.ContainsKey($c)) { return $script:GdSThemeNamedColors[$c] }
+    if (-not $c.StartsWith('#')) { $c = '#' + $c }
+    if ($c -match '^#[0-9a-f]{3}$') { $c = '#' + $c[1] + $c[1] + $c[2] + $c[2] + $c[3] + $c[3] }
+    if ($c -match '^#[0-9a-f]{6}$') { return $c }
+    return $null
+}
+
+function ConvertTo-GdSHsl {
+    <# '#RRGGBB' -> @(H 0-360, S 0-1, L 0-1). #>
+    param([Parameter(Mandatory)][string]$Hex)
+    $r = [Convert]::ToInt32($Hex.Substring(1, 2), 16) / 255.0
+    $g = [Convert]::ToInt32($Hex.Substring(3, 2), 16) / 255.0
+    $b = [Convert]::ToInt32($Hex.Substring(5, 2), 16) / 255.0
+    $max = [Math]::Max($r, [Math]::Max($g, $b)); $min = [Math]::Min($r, [Math]::Min($g, $b))
+    $l = ($max + $min) / 2.0
+    if ($max -eq $min) { return @(0.0, 0.0, $l) }
+    $d = $max - $min
+    $s = if ($l -gt 0.5) { $d / (2.0 - $max - $min) } else { $d / ($max + $min) }
+    if ($max -eq $r) { $h = (($g - $b) / $d) + $(if ($g -lt $b) { 6 } else { 0 }) }
+    elseif ($max -eq $g) { $h = (($b - $r) / $d) + 2 }
+    else { $h = (($r - $g) / $d) + 4 }
+    return @(($h * 60.0), $s, $l)
+}
+
+function ConvertFrom-GdSHsl {
+    <# H 0-360, S 0-1, L 0-1 -> '#rrggbb'. #>
+    param([double]$H, [double]$S, [double]$L)
+    $S = [Math]::Max(0.0, [Math]::Min(1.0, $S)); $L = [Math]::Max(0.0, [Math]::Min(1.0, $L))
+    $H = (($H % 360) + 360) % 360
+    $c = (1 - [Math]::Abs(2 * $L - 1)) * $S
+    $x = $c * (1 - [Math]::Abs((($H / 60.0) % 2) - 1))
+    $m = $L - $c / 2
+    if ($H -lt 60) { $rgb = @($c, $x, 0) } elseif ($H -lt 120) { $rgb = @($x, $c, 0) }
+    elseif ($H -lt 180) { $rgb = @(0, $c, $x) } elseif ($H -lt 240) { $rgb = @(0, $x, $c) }
+    elseif ($H -lt 300) { $rgb = @($x, 0, $c) } else { $rgb = @($c, 0, $x) }
+    $hex = '#'
+    foreach ($v in $rgb) { $hex += ([int][Math]::Round(($v + $m) * 255)).ToString('x2') }
+    $hex
+}
+
+function Get-GdSUiSettingValue {
+    <# Une cle de ui-settings.json, ou $Default si le fichier ou la cle manque. #>
+    param([Parameter(Mandatory)][string]$Name, $Default = $null, [string]$Root = (Get-GdSRepoRoot))
+    $path = Get-GdSUiSettingsPath -Root $Root
+    if (-not (Test-Path -LiteralPath $path)) { return $Default }
+    try {
+        $s = Get-Content -LiteralPath $path -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
+        if ($s.PSObject.Properties[$Name] -and $null -ne $s.$Name) { return $s.$Name }
+    } catch { Write-Verbose "ui-settings.json illisible ($($_.Exception.Message))" }
+    return $Default
+}
+
+function Set-GdSUiSettingValue {
+    <# Enregistre une cle dans ui-settings.json en gardant les autres. #>
+    param([Parameter(Mandatory)][string]$Name, $Value, [string]$Root = (Get-GdSRepoRoot))
+    $path = Get-GdSUiSettingsPath -Root $Root
+    $data = [ordered]@{}
+    if (Test-Path -LiteralPath $path) {
+        try {
+            $old = Get-Content -LiteralPath $path -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
+            foreach ($p in $old.PSObject.Properties) { $data[$p.Name] = $p.Value }
+        } catch { Write-Verbose "ui-settings.json illisible : remplace ($($_.Exception.Message))" }
+    }
+    $data[$Name] = $Value
+    ([PSCustomObject]$data) | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $path -Encoding UTF8
+}
+
+function Get-GdSAppearanceSettings {
+    <# Reglages d'apparence, toujours valides (une valeur inconnue reprend la valeur d'origine) :
+       Theme 'sombre'|'clair', Accent '#rrggbb', Background 'auto'|'aucune'|<fichier bg_*.png>,
+       BackgroundFit (voir $script:GdSBackgroundFits), BackgroundOpacity 0-60 (%). #>
+    param([string]$Root = (Get-GdSRepoRoot))
+    $theme = ([string](Get-GdSUiSettingValue -Name 'Theme' -Default 'sombre' -Root $Root)).ToLowerInvariant()
+    if ($script:GdSThemeNames -notcontains $theme) { $theme = 'sombre' }
+    $accent = ConvertTo-GdSHexColor ([string](Get-GdSUiSettingValue -Name 'AccentColor' -Default $script:GdSDefaultAccent -Root $Root))
+    if (-not $accent) { $accent = $script:GdSDefaultAccent }
+    $bg = [string](Get-GdSUiSettingValue -Name 'Background' -Default 'auto' -Root $Root)
+    if ($bg -ne 'aucune' -and $bg -ne 'auto') {
+        $choices = @(Get-GdSBackgroundImageChoices -Root $Root | ForEach-Object { $_.File })
+        if ($choices -notcontains $bg) { $bg = 'auto' }
+    }
+    $fit = ([string](Get-GdSUiSettingValue -Name 'BackgroundFit' -Default 'coin' -Root $Root)).ToLowerInvariant()
+    if ($script:GdSBackgroundFits -notcontains $fit) { $fit = 'coin' }
+    $opacity = 16
+    try { $opacity = [int](Get-GdSUiSettingValue -Name 'BackgroundOpacity' -Default 16 -Root $Root) } catch { $opacity = 16 }
+    $opacity = [Math]::Max(0, [Math]::Min(60, $opacity))
+    [PSCustomObject]@{ Theme = $theme; Accent = $accent; Background = $bg; BackgroundFit = $fit; BackgroundOpacity = $opacity }
+}
+
+function Get-GdSBackgroundImageChoices {
+    <# Images de fond proposees : les illustrations bg_*.png de assets\, avec un nom lisible. #>
+    param([string]$Root = (Get-GdSRepoRoot))
+    $names = @{
+        'bg_ark.png' = 'ARK: Survival Ascended'; 'bg_conan.png' = 'Conan Exiles'; 'bg_palworld.png' = 'Palworld'
+        'bg_rust.png' = 'Rust'; 'bg_farmingsimulator25.png' = 'Farming Simulator 25'; 'bg_valheim.png' = 'Valheim'
+    }
+    $dir = Join-Path $Root 'assets'
+    if (-not (Test-Path -LiteralPath $dir)) { return @() }
+    @(Get-ChildItem -LiteralPath $dir -Filter 'bg_*.png' -File | Sort-Object Name | ForEach-Object {
+        $label = if ($names.ContainsKey($_.Name)) { $names[$_.Name] } else { $_.BaseName.Substring(3) }
+        [PSCustomObject]@{ File = $_.Name; Name = $label }
+    })
+}
+
+function Get-GdSBackgroundLayout {
+    <# Placement de l'image de fond selon l'ajustement choisi. Width/Height = $null : toute la
+       place de l'onglet. Stretch/AlignmentX/AlignmentY vont a l'ImageBrush.
+       'coin' (par defaut) : petite image collee au coin en bas a droite - avant, l'image en
+       hauteur flottait au milieu d'un cadre large au lieu d'etre dans le coin. #>
+    param([string]$Fit = 'coin')
+    switch ($Fit) {
+        'coin-grand' { [PSCustomObject]@{ Width = 900; Height = 620; HAlign = 'Right'; VAlign = 'Bottom'; Margin = '0,0,16,16'; Stretch = 'Uniform'; AlignmentX = 'Right'; AlignmentY = 'Bottom' } }
+        'remplir'    { [PSCustomObject]@{ Width = $null; Height = $null; HAlign = 'Stretch'; VAlign = 'Stretch'; Margin = '0'; Stretch = 'UniformToFill'; AlignmentX = 'Center'; AlignmentY = 'Center' } }
+        'ajuster'    { [PSCustomObject]@{ Width = $null; Height = $null; HAlign = 'Stretch'; VAlign = 'Stretch'; Margin = '0'; Stretch = 'Uniform'; AlignmentX = 'Right'; AlignmentY = 'Bottom' } }
+        'centre'     { [PSCustomObject]@{ Width = $null; Height = $null; HAlign = 'Stretch'; VAlign = 'Stretch'; Margin = '16'; Stretch = 'Uniform'; AlignmentX = 'Center'; AlignmentY = 'Center' } }
+        default      { [PSCustomObject]@{ Width = 640; Height = 420; HAlign = 'Right'; VAlign = 'Bottom'; Margin = '0,0,16,16'; Stretch = 'Uniform'; AlignmentX = 'Right'; AlignmentY = 'Bottom' } }
+    }
+}
+
+function Get-GdSThemeAccentShades {
+    <# Accent choisi -> ses trois nuances (principal, survol, selection) pour un theme. Le
+       principal est garde assez clair pour que le texte fonce reste lisible dessus. #>
+    param([Parameter(Mandatory)][string]$Accent, [string]$Theme = 'sombre')
+    $hsl = ConvertTo-GdSHsl $Accent
+    $h = $hsl[0]; $s = $hsl[1]; $l = [Math]::Max(0.5, [Math]::Min(0.78, $hsl[2]))
+    $main = if ($Accent -eq $script:GdSDefaultAccent) { $Accent } else { ConvertFrom-GdSHsl $h $s $l }
+    @{
+        Main     = $main
+        Hover    = ConvertFrom-GdSHsl $h $s ($l - 0.13)
+        Selected = if ($Theme -eq 'clair') { ConvertFrom-GdSHsl $h ([Math]::Min(0.55, $s)) 0.82 } else { ConvertFrom-GdSHsl $h ([Math]::Min(0.45, $s * 0.7)) 0.31 }
+        Text     = if ($Theme -eq 'clair') { ConvertFrom-GdSHsl $h $s 0.33 } else { $main }
+    }
+}
+
+function Get-GdSThemePalette {
+    <# Table couleur d'origine -> couleur du theme, pour chaque role ('Background', 'Foreground').
+       Theme sombre + accent vert d'origine = table vide : la fenetre reste identique. #>
+    param([string]$Theme = 'sombre', [string]$Accent = $script:GdSDefaultAccent)
+    $Accent = ConvertTo-GdSHexColor $Accent
+    if (-not $Accent) { $Accent = $script:GdSDefaultAccent }
+    if ($script:GdSThemeNames -notcontains $Theme) { $Theme = 'sombre' }
+    $bgMap = @{}; $fgMap = @{}
+    if ($Theme -eq 'sombre' -and $Accent -eq $script:GdSDefaultAccent) {
+        return [PSCustomObject]@{ Theme = $Theme; Accent = $Accent; Identity = $true; Background = $bgMap; Foreground = $fgMap; Shades = (Get-GdSThemeAccentShades -Accent $Accent -Theme $Theme) }
+    }
+    $shades = Get-GdSThemeAccentShades -Accent $Accent -Theme $Theme
+    $accentHsl = ConvertTo-GdSHsl $Accent
+    $origAccentSat = (ConvertTo-GdSHsl $script:GdSDefaultAccent)[1]
+    # Les neutres prennent la teinte de l'accent, en gardant leur faible saturation (un accent
+    # gris donne des fonds gris).
+    $satScale = [Math]::Min(1.0, $accentHsl[1] / $origAccentSat)
+    $keepHue = ($Accent -eq $script:GdSDefaultAccent)
+    foreach ($c in $script:GdSThemeNeutralColors) {
+        $hsl = ConvertTo-GdSHsl $c
+        $h = if ($keepHue) { $hsl[0] } else { $accentHsl[0] }
+        $s = if ($keepHue) { $hsl[1] } else { $hsl[1] * $satScale }
+        $l = $hsl[2]
+        # Texte fonce pose sur l'accent (onglet choisi, bouton principal) : reste fonce partout.
+        $fgMap[$c] = if ($l -lt 0.3) { ConvertFrom-GdSHsl $h $s $l } else { $null }
+        if ($Theme -eq 'clair') {
+            $l = 0.98 - ($l * 0.95)
+            $s = [Math]::Min($s, 0.3)
+        }
+        $bgMap[$c] = ConvertFrom-GdSHsl $h $s $l
+        if (-not $fgMap[$c]) { $fgMap[$c] = $bgMap[$c] }
+    }
+    $bgMap['#7ed957'] = $shades.Main; $fgMap['#7ed957'] = $shades.Text
+    $bgMap['#5cb33a'] = $shades.Hover; $fgMap['#5cb33a'] = $shades.Text
+    $bgMap['#2f6f42'] = $shades.Selected; $fgMap['#2f6f42'] = $shades.Text
+    [PSCustomObject]@{ Theme = $Theme; Accent = $Accent; Identity = $false; Background = $bgMap; Foreground = $fgMap; Shades = $shades }
+}
+
+function Initialize-GdSTheme {
+    <# Charge le theme choisi (ui-settings.json) pour la suite du demarrage. Renvoie la palette. #>
+    param([string]$Root = (Get-GdSRepoRoot))
+    $s = Get-GdSAppearanceSettings -Root $Root
+    $script:GdSThemePalette = Get-GdSThemePalette -Theme $s.Theme -Accent $s.Accent
+    $script:GdSThemePalette
+}
+
+function Get-GdSActiveThemePalette {
+    <# Palette chargee en ce moment (celle de la fenetre ouverte). #>
+    $script:GdSThemePalette
+}
+
+function Get-GdSThemeColor {
+    <# Couleur d'origine -> couleur du theme charge. Role 'Foreground' pour un texte, sinon fond
+       ou bordure. Une couleur inconnue (rouge, orange d'etat) reste telle quelle en theme sombre ;
+       en theme clair, un texte clair est fonce et un fond fonce est eclairci pour rester lisible. #>
+    param(
+        [AllowEmptyString()][AllowNull()][string]$Color,
+        [ValidateSet('Background', 'Foreground')][string]$Role = 'Background',
+        $Palette = $script:GdSThemePalette
+    )
+    if ($null -eq $Palette -or $Palette.Identity) { return $Color }
+    $hex = ConvertTo-GdSHexColor $Color
+    if (-not $hex) { return $Color }
+    $map = if ($Role -eq 'Foreground') { $Palette.Foreground } else { $Palette.Background }
+    if ($map.ContainsKey($hex)) { return $map[$hex] }
+    if ($Palette.Theme -eq 'clair') {
+        $hsl = ConvertTo-GdSHsl $hex
+        if ($Role -eq 'Foreground' -and $hsl[2] -gt 0.5) { return (ConvertFrom-GdSHsl $hsl[0] $hsl[1] 0.36) }
+        if ($Role -eq 'Background' -and $hsl[2] -lt 0.3) { return (ConvertFrom-GdSHsl $hsl[0] ([Math]::Min($hsl[1], 0.5)) (0.98 - ($hsl[2] * 0.95))) }
+    }
+    return $Color
+}
+
+function Test-GdSThemeStatusColor {
+    <# Vrai pour une couleur d'etat (rouge, orange...) : ni neutre ni accent. #>
+    param([string]$Color)
+    $hex = ConvertTo-GdSHexColor $Color
+    if (-not $hex) { return $false }
+    -not ($script:GdSThemeNeutralColors -contains $hex -or $script:GdSThemeAccentColors -contains $hex)
+}
+
+function Invoke-GdSThemeXaml {
+    <# Applique le theme charge aux couleurs ecrites dans un XAML avant son chargement (attributs
+       Background, Foreground, BorderBrush, Fill... et Setter Value). Rien ne change en theme
+       d'origine. Un texte blanc pose sur un fond d'etat (bouton rouge) reste blanc. #>
+    param([Parameter(Mandatory)][xml]$Xaml, $Palette = $script:GdSThemePalette)
+    # Modifie le document en place et ne renvoie rien (voir Invoke-GdSLocalizeXaml).
+    if ($null -eq $Palette -or $Palette.Identity) { return }
+    $fgProps = @('Foreground', 'CaretBrush')
+    foreach ($node in @($Xaml.SelectNodes('//*[@*]'))) {
+        $setterProp = if ($node.LocalName -eq 'Setter') { $node.GetAttribute('Property') } else { $null }
+        $ownBg = $node.GetAttribute('Background')
+        foreach ($attr in @($node.Attributes)) {
+            $v = $attr.Value
+            if (-not $v -or $v.StartsWith('{')) { continue }
+            $hex = ConvertTo-GdSHexColor $v
+            if (-not $hex) { continue }
+            # Seuls les noms de couleur connus sont touches, jamais un texte qui ressemble a une
+            # couleur (ex. Tag="abc").
+            $isNamed = -not $v.Trim().StartsWith('#')
+            if ($setterProp -and $attr.LocalName -ne 'Value') { continue }
+            $propName = if ($setterProp) { $setterProp } else { $attr.LocalName }
+            if ($propName -notmatch '(Background|Foreground|BorderBrush|Fill|Stroke|Brush|Color)$') { continue }
+            $role = if ($fgProps -contains $propName) { 'Foreground' } else { 'Background' }
+            if ($isNamed -and $role -ne 'Foreground') { continue }
+            if ($isNamed -and $ownBg -and (Test-GdSThemeStatusColor $ownBg)) { continue }
+            $new = Get-GdSThemeColor -Color $v -Role $role -Palette $Palette
+            if ($new -and $new -ne $v) { $attr.Value = $new }
+        }
+    }
+}
+
+# ---------------------------------------------------------------- couleurs changees sans redemarrer
+# (2026-12-28, demande de Martin) Le theme est d'abord applique au XAML avant son chargement
+# (Invoke-GdSThemeXaml). Pour changer de couleur fenetre ouverte : les styles de la fenetre sont
+# relus depuis le XAML d'origine avec la nouvelle palette et remplaces, puis chaque couleur posee
+# directement sur un element (dans le XAML ou par le code) est retrouvee et repeinte.
+$script:GdSThemeStatusColors = @('#f0ad4e', '#d9534f', '#f0c419', '#e0a930', '#8f2a24', '#7a2f2f', '#3a3320', '#3a2a1c', '#cd5c5c', '#90ee90')
+
+function Get-GdSThemeReverseMap {
+    <# Couleur affichee avec une palette -> couleur d'origine, pour chaque role. Sert a retrouver
+       d'ou vient une couleur deja peinte pour la repeindre avec une autre palette. #>
+    param($Palette = $script:GdSThemePalette)
+    $maps = @{ Background = @{}; Foreground = @{} }
+    $origins = @($script:GdSThemeNeutralColors) + @($script:GdSThemeAccentColors) + @($script:GdSThemeStatusColors) + @('White')
+    foreach ($role in @('Background', 'Foreground')) {
+        foreach ($o in $origins) {
+            $shown = ConvertTo-GdSHexColor (Get-GdSThemeColor -Color $o -Role $role -Palette $Palette)
+            if ($o -eq 'White' -and ($null -eq $Palette -or $Palette.Identity)) { $shown = '#ffffff' }
+            if ($shown -and -not $maps[$role].ContainsKey($shown)) { $maps[$role][$shown] = $o }
+        }
+    }
+    $maps
+}
+
+function Convert-GdSThemeShownColor {
+    <# Couleur affichee avec la palette From -> la meme couleur avec la palette To. $null si la
+       couleur ne vient pas du theme (couleur d'un jeu, d'une image...). #>
+    param(
+        [Parameter(Mandatory)][string]$Color,
+        [ValidateSet('Background', 'Foreground')][string]$Role = 'Background',
+        [Parameter(Mandatory)]$ReverseMap,
+        $To
+    )
+    $hex = ConvertTo-GdSHexColor $Color
+    if (-not $hex) { return $null }
+    $origin = $ReverseMap[$Role][$hex]
+    if (-not $origin) { return $null }
+    ConvertTo-GdSHexColor (Get-GdSThemeColor -Color $origin -Role $Role -Palette $To)
+}
+
+function ConvertTo-GdSWpfHex {
+    <# Couleur WPF (#AARRGGBB) -> '#rrggbb', ou $null si elle est transparente en partie. #>
+    param($Color)
+    if ($null -eq $Color -or $Color.A -ne 255) { return $null }
+    ('#{0:x2}{1:x2}{2:x2}' -f $Color.R, $Color.G, $Color.B)
+}
+
+function Update-GdSWindowTheme {
+    <# Repeint une fenetre WPF deja ouverte avec une nouvelle palette, sans la recharger.
+       $OriginalXaml = le XAML de la fenetre AVANT Invoke-GdSThemeXaml (copie gardee au demarrage).
+       Renvoie le nombre de couleurs repeintes. La palette chargee du module devient $To, pour les
+       couleurs que le code pose ensuite (onglets serveur, etats...). #>
+    param(
+        [Parameter(Mandatory)]$Window,
+        [Parameter(Mandatory)][xml]$OriginalXaml,
+        [Parameter(Mandatory)]$From,
+        [Parameter(Mandatory)]$To
+    )
+    $reverse = Get-GdSThemeReverseMap -Palette $From
+    $bc = New-Object System.Windows.Media.BrushConverter
+    $styleMap = @{}
+
+    # 1) Styles de la fenetre : relus du XAML d'origine avec la nouvelle palette.
+    $res = $OriginalXaml.DocumentElement.ChildNodes | Where-Object { $_.LocalName -like '*.Resources' } | Select-Object -First 1
+    if ($res) {
+        # Texte avec les xmlns declares : le lecteur XAML en a besoin pour TargetType="TextBlock".
+        $sb = New-Object System.Text.StringBuilder
+        [void]$sb.Append('<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">')
+        foreach ($n in @($res.ChildNodes)) {
+            if ($n.NodeType -ne [System.Xml.XmlNodeType]::Element -or $n.LocalName -ne 'Style') { continue }
+            [void]$sb.Append($n.OuterXml)
+        }
+        [void]$sb.Append('</ResourceDictionary>')
+        [xml]$doc = $sb.ToString()
+        Invoke-GdSThemeXaml -Xaml $doc -Palette $To
+        $dict = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $doc))
+        foreach ($key in @($dict.Keys)) {
+            $old = $Window.Resources[$key]
+            if ($old) { $styleMap[$old] = $dict[$key] }
+            $Window.Resources[$key] = $dict[$key]
+        }
+    }
+
+    # 2) Couleurs posees sur les elements, et styles simples des ressources locales (ex. cellules).
+    $repaint = {
+        param($brushValue, [string]$role)
+        if ($brushValue -isnot [System.Windows.Media.SolidColorBrush]) { return $null }
+        $hex = ConvertTo-GdSWpfHex $brushValue.Color
+        if (-not $hex) { return $null }
+        $new = Convert-GdSThemeShownColor -Color $hex -Role $role -ReverseMap $reverse -To $To
+        if (-not $new -or $new -eq $hex) { return $null }
+        $b = $bc.ConvertFromString($new)
+        $b.Opacity = $brushValue.Opacity
+        return $b
+    }
+    $count = 0
+    $seen = New-Object 'System.Collections.Generic.HashSet[object]'
+    $stack = New-Object System.Collections.Generic.Stack[object]
+    $stack.Push($Window)
+    while ($stack.Count -gt 0) {
+        $node = $stack.Pop()
+        if ($node -isnot [System.Windows.DependencyObject] -or -not $seen.Add($node)) { continue }
+
+        if ($node -is [System.Windows.FrameworkElement] -and $node -ne $Window -and $node.Resources.Count -gt 0) {
+            foreach ($key in @($node.Resources.Keys)) {
+                $st = $node.Resources[$key]
+                if ($st -isnot [System.Windows.Style] -or $st.Triggers.Count -gt 0) { continue }
+                $copy = New-Object System.Windows.Style ($st.TargetType, $st.BasedOn)
+                foreach ($s in $st.Setters) {
+                    $v = $s.Value
+                    if ($s -is [System.Windows.Setter] -and $v -is [System.Windows.Media.SolidColorBrush]) {
+                        $role = if ($s.Property.Name -match 'Foreground|CaretBrush') { 'Foreground' } else { 'Background' }
+                        $nb = & $repaint $v $role
+                        if ($nb) { $v = $nb }
+                    }
+                    if ($s -is [System.Windows.Setter]) { $copy.Setters.Add((New-Object System.Windows.Setter ($s.Property, $v))) } else { $copy.Setters.Add($s) }
+                }
+                $styleMap[$st] = $copy
+                $node.Resources[$key] = $copy
+            }
+        }
+        if ($node -is [System.Windows.FrameworkElement] -and $node.Style -and $styleMap.ContainsKey($node.Style)) {
+            $node.Style = $styleMap[$node.Style]
+        }
+
+        $locals = New-Object System.Collections.Generic.List[object]
+        $e = $node.GetLocalValueEnumerator()
+        while ($e.MoveNext()) { $locals.Add($e.Current) }
+        $ownBgOrigin = $null
+        foreach ($entry in $locals) {
+            if ($entry.Property.Name -eq 'Background' -and $entry.Value -is [System.Windows.Media.SolidColorBrush]) {
+                $h = ConvertTo-GdSWpfHex $entry.Value.Color
+                if ($h) { $ownBgOrigin = $reverse['Background'][$h] }
+            }
+        }
+        foreach ($entry in $locals) {
+            $name = $entry.Property.Name
+            if ($name -notmatch '(Background|Foreground|BorderBrush|Fill|Stroke|CaretBrush)$') { continue }
+            $role = if ($name -match 'Foreground|CaretBrush') { 'Foreground' } else { 'Background' }
+            # Texte blanc pose sur un bouton d'etat (rouge) : reste blanc.
+            if ($role -eq 'Foreground' -and $ownBgOrigin -and (Test-GdSThemeStatusColor $ownBgOrigin)) { continue }
+            $nb = & $repaint $entry.Value $role
+            if ($nb) { $node.SetValue($entry.Property, $nb); $count++ }
+        }
+
+        foreach ($child in [System.Windows.LogicalTreeHelper]::GetChildren($node)) { if ($child -is [System.Windows.DependencyObject]) { $stack.Push($child) } }
+        if ($node -is [System.Windows.Media.Visual]) {
+            $nChildren = [System.Windows.Media.VisualTreeHelper]::GetChildrenCount($node)
+            for ($i = 0; $i -lt $nChildren; $i++) { $stack.Push([System.Windows.Media.VisualTreeHelper]::GetChild($node, $i)) }
+        }
+    }
+    $script:GdSThemePalette = $To
+    $count
+}
+
 # Taches planifiees et Jobs importent le module sans passer par GdSJeux.ps1 : la langue choisie
 # (ui-settings.json) est donc chargee des l'import, pour les messages aux joueurs et Discord.
 try { Initialize-GdSLanguage | Out-Null } catch { $script:GdSLangTable = $null }
+try { Initialize-GdSTheme | Out-Null } catch { $script:GdSThemePalette = $null }
 
 Export-ModuleMember -Function * -Variable *

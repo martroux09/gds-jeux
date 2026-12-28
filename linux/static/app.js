@@ -123,6 +123,8 @@ async function boot() {
     S.meta = await api('GET', '/api/meta');
   } catch (e) { toast(e.message, 'error'); return; }
   S.host = S.meta.host;
+  S.backgrounds = S.meta.backgrounds || [];
+  applyAppearance(S.meta.appearance);
   $('#btnCreate').addEventListener('click', openCreate);
   $('#btnLogout').addEventListener('click', async () => { await api('POST', '/api/logout').catch(() => {}); location.href = '/login'; });
   $('#btnGlobalSettings').addEventListener('click', openGlobalSettings);
@@ -140,6 +142,86 @@ async function boot() {
   else renderContent();
   setInterval(refreshOverview, 3000);
   setInterval(refreshLiveParts, 4000);
+}
+
+/* ------------------------------------------------------------------ apparence (Reglages > Apparence) */
+// Memes regles que la version Windows : le theme d'origine (sombre + vert) ne change rien ; un
+// autre accent teinte fonds, bordures et textes ; le theme clair inverse la luminosite.
+const APPEARANCE_DEFAULT = { theme: 'sombre', accent: '#7ed957', background: 'auto', background_fit: 'coin', background_opacity: 12 };
+const ACCENT_PRESETS = [
+  ['#7ed957', "Vert (d'origine)"], ['#4fa3f7', 'Bleu'], ['#3fc8c0', 'Turquoise'], ['#a98bf5', 'Violet'], ['#f27ab8', 'Rose'],
+  ['#ef6b5b', 'Rouge'], ['#f5a142', 'Orange'], ['#e8cf4a', 'Jaune'], ['#b4bcc4', 'Gris'],
+];
+const BG_NAMES = { 'bg_ark.png': 'ARK: Survival Ascended', 'bg_conan.png': 'Conan Exiles', 'bg_palworld.png': 'Palworld',
+  'bg_rust.png': 'Rust', 'bg_farmingsimulator25.png': 'Farming Simulator 25', 'bg_valheim.png': 'Valheim' };
+const BASE_VARS = { '--bg': '#10140f', '--bg2': '#12180f', '--panel': '#1c2420', '--panel2': '#1c2620', '--panel3': '#243128',
+  '--border': '#33413a', '--border2': '#3d4a3f', '--text': '#eef2ee', '--muted': '#9db3a4', '--dim': '#5a6b5c' };
+function hexToHsl(hex) {
+  const r = parseInt(hex.slice(1, 3), 16) / 255, g = parseInt(hex.slice(3, 5), 16) / 255, b = parseInt(hex.slice(5, 7), 16) / 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2;
+  if (max === min) return [0, 0, l];
+  const d = max - min, s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+  let h = max === r ? (g - b) / d + (g < b ? 6 : 0) : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [h * 60, s, l];
+}
+function hslToHex(h, s, l) {
+  s = Math.max(0, Math.min(1, s)); l = Math.max(0, Math.min(1, l)); h = ((h % 360) + 360) % 360;
+  const c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs(((h / 60) % 2) - 1)), m = l - c / 2;
+  const [r, g, b] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+  return '#' + [r, g, b].map((v) => Math.round((v + m) * 255).toString(16).padStart(2, '0')).join('');
+}
+function rgbOf(hex) { return [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(','); }
+function appearanceVars(a) {
+  const light = a.theme === 'clair';
+  const accent = /^#[0-9a-f]{6}$/.test(a.accent) ? a.accent : APPEARANCE_DEFAULT.accent;
+  const original = accent === APPEARANCE_DEFAULT.accent;
+  const [ah, as, al0] = hexToHsl(accent);
+  const al = Math.max(0.5, Math.min(0.78, al0));
+  const satScale = Math.min(1, as / hexToHsl(APPEARANCE_DEFAULT.accent)[1]);
+  const v = {};
+  for (const [k, hex] of Object.entries(BASE_VARS)) {
+    let [h, s, l] = hexToHsl(hex);
+    if (!original) { h = ah; s *= satScale; }
+    if (light) { l = 0.98 - l * 0.95; s = Math.min(s, 0.3); }
+    v[k] = hslToHex(h, s, l);
+  }
+  const main = original ? accent : hslToHex(ah, as, al);
+  v['--accent'] = light ? hslToHex(ah, as, 0.36) : main;
+  v['--accent-dark'] = light ? hslToHex(ah, Math.min(0.55, as), 0.82) : hslToHex(ah, Math.min(0.45, as * 0.7), 0.31);
+  v['--accent-border'] = hslToHex(ah, Math.min(0.5, as), light ? 0.6 : 0.4);
+  v['--accent-hover'] = light ? hslToHex(ah, Math.min(0.55, as), 0.76) : hslToHex(ah, Math.min(0.45, as * 0.7), 0.36);
+  v['--accent-soft'] = `rgba(${rgbOf(main)},.18)`;
+  v['--accent-glow'] = `rgba(${rgbOf(main)},.6)`;
+  v['--accent-faint'] = `rgba(${rgbOf(main)},${light ? '.14' : '.07'})`;
+  v['--accent-pale'] = light ? hslToHex(ah, as, 0.28) : hslToHex(ah, Math.min(0.7, as), 0.82);
+  v['--chip-bg'] = `rgba(${rgbOf(v['--panel'])},.85)`;
+  v['--line'] = `rgba(${rgbOf(v['--border'])},.55)`;
+  v['--row-hover'] = `rgba(${rgbOf(v['--panel3'])},.45)`;
+  v['--fade'] = rgbOf(v['--bg']);
+  return v;
+}
+function applyAppearance(a) {
+  S.appearance = Object.assign({}, APPEARANCE_DEFAULT, a || {});
+  const root = document.documentElement;
+  const vars = appearanceVars(S.appearance);
+  const original = S.appearance.theme === 'sombre' && S.appearance.accent === APPEARANCE_DEFAULT.accent;
+  for (const [k, val] of Object.entries(vars)) { if (original) root.style.removeProperty(k); else root.style.setProperty(k, val); }
+  root.classList.toggle('theme-clair', S.appearance.theme === 'clair');
+  root.style.setProperty('--wm-op', String((S.appearance.background_opacity ?? 12) / 100));
+  applyWatermark();
+}
+function watermarkFile(game) {
+  const a = S.appearance || APPEARANCE_DEFAULT;
+  if (a.background === 'aucune') return null;
+  const f = a.background === 'auto' ? `bg_${game === 'fs25' ? 'farmingsimulator25' : game}.png` : a.background;
+  return (S.backgrounds || []).includes(f) ? f : null;
+}
+function applyWatermark() {
+  const body = $('#tabBody');
+  if (!body || !S.detail) return;
+  const f = watermarkFile(S.detail.profile.game);
+  body.style.setProperty('--wm', f ? `url(/static/assets/${f})` : 'none');
+  for (const fit of ['coin-grand', 'remplir', 'ajuster', 'centre']) body.classList.toggle('wm-' + fit, (S.appearance || {}).background_fit === fit);
 }
 
 /* page « Creer un profil » */
@@ -352,7 +434,8 @@ function renderContent() {
       <span class="badge" id="headState">-</span>
     </div>
     <div class="subtabs">${tabs.map((t) => `<div class="subtab ${t.id === S.sub ? 'active' : ''}" data-sub="${t.id}">${t.label}</div>`).join('')}</div>
-    <div class="tab-body" id="tabBody" style="--wm:url(/static/assets/bg_${p.game === 'fs25' ? 'farmingsimulator25' : p.game}.png)"></div>`;
+    <div class="tab-body" id="tabBody"></div>`;
+  applyWatermark();
   $$('[data-sub]', c).forEach((el) => el.addEventListener('click', () => {
     S.sub = el.dataset.sub;
     store('sub', S.sub);
@@ -1226,11 +1309,45 @@ async function openGlobalSettings() {
     <label data-notr>Langue / Language<select id="gLang"><option value="fr"${s.language === 'en' ? '' : ' selected'}>Français</option><option value="en"${s.language === 'en' ? ' selected' : ''}>English</option></select></label>
     <p class="hint">Un seul choix pour tout : la page, les messages aux joueurs et sur Discord. / One choice for everything: the page, player messages and Discord.</p>
     <hr style="border-color:var(--border);margin:16px 0">
+    <h4>Apparence</h4>
+    <div class="cfg-grid">
+      <label>Theme<select id="gTheme"><option value="sombre">Sombre</option><option value="clair">Clair</option></select></label>
+      <label>Couleur<div class="row" style="flex-wrap:nowrap;margin-top:4px"><select id="gAccent">${ACCENT_PRESETS.map(([hex, name]) => `<option value="${hex}">${esc(name)}</option>`).join('')}<option value="autre">Autre couleur...</option></select><input type="color" id="gAccentPick" style="width:46px;padding:2px;flex:none"></div></label>
+      <label>Image de fond<select id="gBg"><option value="auto">Selon le jeu du serveur</option>${(s.backgrounds || []).map((f) => `<option value="${esc(f)}">${esc(BG_NAMES[f] || f.slice(3, -4))}</option>`).join('')}<option value="aucune">Aucune image</option></select></label>
+      <label>Ajustement<select id="gFit"><option value="coin">Petite, dans le coin</option><option value="coin-grand">Grande, dans le coin</option><option value="remplir">Remplir tout l'onglet</option><option value="ajuster">Ajuster a l'onglet</option><option value="centre">Centree</option></select></label>
+      <label class="wide">Visibilite de l'image : <span id="gOpTxt"></span><input type="range" id="gOp" min="0" max="60" step="1"></label>
+    </div>
+    <div class="row"><button class="btn small" id="gLookReset" type="button">Remettre l'apparence d'origine</button></div>
+    <p class="hint">Les changements se voient tout de suite ; « Enregistrer » les garde.</p>
+    <hr style="border-color:var(--border);margin:16px 0">
     <h4>GDS Jeux</h4>
     <p class="muted">Version ${esc(s.version)} &middot; donnees : <span class="mono">${esc(s.data_dir)}</span><br>Serveurs : <span class="mono">${esc(s.servers_root)}</span></p>
     <button class="btn small" id="gUpd" type="button">Mettre a jour GDS Jeux</button>
     <p class="hint">Telecharge la derniere version et redemarre le panneau. Les serveurs de jeu continuent de tourner.</p>`;
-  const p = modal('Reglages generaux', html, [{ label: 'Fermer', value: null, cls: 'ghost' }, { label: 'Enregistrer', cls: 'primary', value: (box) => ({ hook: $('#gHook', box).value.trim(), lang: $('#gLang', box).value }) }]);
+  const saved = Object.assign({}, APPEARANCE_DEFAULT, s.appearance || S.appearance || {});
+  const readLook = (box) => {
+    const sel = $('#gAccent', box).value;
+    return { theme: $('#gTheme', box).value, accent: sel === 'autre' ? $('#gAccentPick', box).value.toLowerCase() : sel,
+      background: $('#gBg', box).value, background_fit: $('#gFit', box).value, background_opacity: +$('#gOp', box).value };
+  };
+  const p = modal('Reglages generaux', html, [{ label: 'Fermer', value: null, cls: 'ghost' }, { label: 'Enregistrer', cls: 'primary', value: (box) => ({ hook: $('#gHook', box).value.trim(), lang: $('#gLang', box).value, look: readLook(box) }) }]);
+  const fillLook = (a) => {
+    $('#gTheme').value = a.theme;
+    const preset = ACCENT_PRESETS.some(([hex]) => hex === a.accent);
+    $('#gAccent').value = preset ? a.accent : 'autre';
+    $('#gAccentPick').value = a.accent;
+    $('#gBg').value = a.background;
+    $('#gFit').value = a.background_fit;
+    $('#gOp').value = a.background_opacity;
+    $('#gOpTxt').textContent = a.background_opacity + ' %';
+  };
+  fillLook(saved);
+  const preview = () => { const a = readLook(document); $('#gOpTxt').textContent = a.background_opacity + ' %'; applyAppearance(a); };
+  ['#gTheme', '#gBg', '#gFit'].forEach((id) => $(id).addEventListener('change', preview));
+  $('#gOp').addEventListener('input', preview);
+  $('#gAccent').addEventListener('change', () => { if ($('#gAccent').value !== 'autre') $('#gAccentPick').value = $('#gAccent').value; preview(); });
+  $('#gAccentPick').addEventListener('input', () => { $('#gAccent').value = 'autre'; preview(); });
+  $('#gLookReset').addEventListener('click', () => { fillLook(APPEARANCE_DEFAULT); preview(); });
   $('#gHookTest').addEventListener('click', async () => {
     try { await api('POST', '/api/discord/test', { webhook: $('#gHook').value.trim() }); toast('Test envoye.', 'ok'); } catch (e) { toast(e.message, 'error', 7000); }
   });
@@ -1241,13 +1358,15 @@ async function openGlobalSettings() {
     try { const r = await api('POST', '/api/system/update'); toast(r.message, 'ok', 10000); if (r.updated) setTimeout(() => location.reload(), 30000); } catch (e) { toast(e.message, 'error', 60000); }
   });
   const res = await p;
+  if (!res) applyAppearance(saved);
   if (res) {
     try {
-      await api('PUT', '/api/settings', { discord_webhook: res.hook, language: res.lang });
+      await api('PUT', '/api/settings', { discord_webhook: res.hook, language: res.lang, appearance: res.look });
+      applyAppearance(res.look);
       toast('Reglages enregistres.', 'ok');
       // la langue change toute la page : rechargement pour l'appliquer partout
       if (res.lang !== (s.language || 'fr')) setTimeout(() => location.reload(), 600);
-    } catch (e) { toast(e.message, 'error'); }
+    } catch (e) { applyAppearance(saved); toast(e.message, 'error'); }
   }
 }
 
